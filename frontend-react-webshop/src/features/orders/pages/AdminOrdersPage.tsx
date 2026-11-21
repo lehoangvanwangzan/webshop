@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Input, Pagination, Popconfirm, Spin, Tag } from 'antd';
 import { PageLayout } from '@shared/components/PageLayout';
-import { Clock, ChevronRight, User, MapPin, CreditCard } from 'lucide-react';
+import { Clock, ChevronRight, User, MapPin, CreditCard, Truck } from 'lucide-react';
 import { useAdminOrder, useAdminOrderStats, useAdminOrders, useUpdateOrderStatus } from '../hooks/useOrders';
 import type { AdminOrder, OrderStatus } from '../types/orders.types';
 import { OrderStatusSteps } from '../components/OrderStatusSteps';
+import { ShipOrderModal, type ShipOrderValues } from '../components/ShipOrderModal';
 import {
   ORDER_ACTION_LABEL,
   ORDER_STATUS_COLOR,
@@ -33,12 +34,14 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
   const { data: order, isLoading } = useAdminOrder(orderId);
   const updateStatus = useUpdateOrderStatus();
   const { message } = App.useApp();
+  const [shipModalOpen, setShipModalOpen] = useState(false);
 
-  const changeStatus = async (status: OrderStatus) => {
+  const changeStatus = async (status: OrderStatus, shipping?: ShipOrderValues) => {
     if (!order) return;
     try {
-      await updateStatus.mutateAsync({ id: order.id, status });
+      await updateStatus.mutateAsync({ id: order.id, status, shipping });
       message.success(`Đơn ${order.order_number}: ${ORDER_STATUS_LABEL[status]}`);
+      setShipModalOpen(false);
     } catch (err) {
       message.error(getApiErrorMessage(err, 'Cập nhật trạng thái thất bại'));
     }
@@ -72,7 +75,13 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
               )}
             </div>
             <div className="flex gap-2">
-              {nextSteps.map((s) => (
+              {nextSteps.map((s) =>
+                // Giao hàng cần chọn đơn vị vận chuyển + mã vận đơn
+                s === 'shipped' ? (
+                  <Button key={s} type="primary" onClick={() => setShipModalOpen(true)}>
+                    {ORDER_ACTION_LABEL[s]}
+                  </Button>
+                ) : (
                 <Popconfirm
                   key={s}
                   title={`${ORDER_ACTION_LABEL[s]}?`}
@@ -82,12 +91,19 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
                 >
                   <Button type="primary" loading={updateStatus.isPending}>{ORDER_ACTION_LABEL[s]}</Button>
                 </Popconfirm>
-              ))}
+                ),
+              )}
             </div>
           </div>
         ) : null
       }
     >
+      <ShipOrderModal
+        open={shipModalOpen}
+        loading={updateStatus.isPending}
+        onCancel={() => setShipModalOpen(false)}
+        onSubmit={(values) => changeStatus('shipped', values)}
+      />
       {isLoading || !order ? (
         <div className="py-20 flex justify-center"><Spin /></div>
       ) : (
@@ -123,6 +139,18 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
               <p className="text-slate-600">{formatAddress(order.shipping_address)}</p>
               {order.notes && <p className="text-slate-500 italic mt-2">Ghi chú: {order.notes}</p>}
             </div>
+            {order.shipment && (
+              <div className="p-4 bg-slate-50 rounded-xl sm:col-span-2">
+                <p className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1">
+                  <Truck className="w-3 h-3" /> Vận chuyển
+                </p>
+                <p className="font-semibold text-slate-800">{order.shipment.provider_name}</p>
+                <p className="text-slate-600 font-mono text-xs">{order.shipment.tracking_number}</p>
+                {order.shipment.shipped_date && (
+                  <p className="text-slate-500 text-xs mt-1">Giao vận chuyển lúc {formatDateTime(order.shipment.shipped_date)}</p>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
@@ -148,6 +176,12 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
                 <span>Phí vận chuyển</span>
                 <span>{order.shipping_fee === 0 ? 'Miễn phí' : formatPrice(order.shipping_fee)}</span>
               </div>
+              {order.discount_amount > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Giảm giá{order.coupon_code ? ` (${order.coupon_code})` : ''}</span>
+                  <span>-{formatPrice(order.discount_amount)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-bold text-slate-800 text-base pt-1">
                 <span>Tổng cộng</span><span className="text-blue-600">{formatPrice(order.total_amount)}</span>
               </div>

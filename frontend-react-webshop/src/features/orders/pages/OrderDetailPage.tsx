@@ -1,7 +1,10 @@
 import { Link, useParams } from 'react-router';
-import { App, Button, Popconfirm, Spin, Tag } from 'antd';
+import { useState } from 'react';
+import { App, Button, Popconfirm, Spin, Tag, Typography } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useCancelMyOrder, useMyOrder } from '../hooks/useOrders';
+import { ordersApi } from '../api/orders.api';
+import { OrderReturnsSection } from '@features/returns/components/OrderReturnsSection';
 import { OrderStatusSteps } from '../components/OrderStatusSteps';
 import { ORDER_STATUS_COLOR, formatAddress, formatDateTime, formatPrice } from '../constants/orderStatus';
 import { getApiErrorMessage } from '@features/cart/hooks/useCart';
@@ -23,6 +26,7 @@ export function OrderDetailPage() {
   const { data: order, isLoading, isError } = useMyOrder(orderId);
   const cancelOrder = useCancelMyOrder();
   const { message } = App.useApp();
+  const [redirecting, setRedirecting] = useState(false);
 
   if (isLoading) {
     return (
@@ -50,6 +54,17 @@ export function OrderDetailPage() {
     }
   };
 
+  const handlePayOnline = async () => {
+    setRedirecting(true);
+    try {
+      const { payment_url } = await ordersApi.payOnline(order.id);
+      window.location.href = payment_url;
+    } catch (err) {
+      message.error(getApiErrorMessage(err, 'Không tạo được link thanh toán'));
+      setRedirecting(false);
+    }
+  };
+
   const addr = order.shipping_address;
 
   return (
@@ -67,6 +82,11 @@ export function OrderDetailPage() {
         </div>
         <div className="flex items-center gap-3">
           <Tag color={ORDER_STATUS_COLOR[order.status]} className="text-sm px-3 py-1 m-0">{order.status_label}</Tag>
+          {order.can_pay_online && (
+            <Button type="primary" loading={redirecting} onClick={handlePayOnline} style={{ background: COLORS.primary }}>
+              Thanh toán qua VNPay
+            </Button>
+          )}
           {order.can_cancel && (
             <Popconfirm
               title="Huỷ đơn hàng này?"
@@ -107,7 +127,27 @@ export function OrderDetailPage() {
           {order.paid_at && <p className="text-gray-400 mt-1">Thanh toán lúc {formatDateTime(order.paid_at)}</p>}
           {order.cancelled_at && <p className="text-gray-400 mt-1">Huỷ lúc {formatDateTime(order.cancelled_at)}</p>}
         </div>
+        {order.shipment && (
+          <div className="bg-white rounded-xl border border-gray-100 p-5 text-sm md:col-span-2">
+            <h2 className="font-semibold text-gray-800 mb-3">Vận chuyển</h2>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <span className="text-gray-700">{order.shipment.provider_name}</span>
+              <span className="text-gray-500">
+                Mã vận đơn:{' '}
+                <Typography.Text copyable className="font-mono font-semibold">{order.shipment.tracking_number}</Typography.Text>
+              </span>
+              {order.shipment.shipped_date && (
+                <span className="text-gray-400">Giao vận chuyển lúc {formatDateTime(order.shipment.shipped_date)}</span>
+              )}
+              {order.shipment.actual_delivery_date && (
+                <span className="text-green-600">Đã giao lúc {formatDateTime(order.shipment.actual_delivery_date)}</span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
+
+      <OrderReturnsSection order={order} />
 
       <div className="bg-white rounded-xl border border-gray-100 px-5">
         {order.items.map((item) => (
@@ -129,6 +169,14 @@ export function OrderDetailPage() {
               <p className="text-xs text-gray-400 mt-1">
                 {formatPrice(item.unit_price)} × {item.quantity}
               </p>
+              {order.status === 'delivered' && (
+                <Link
+                  to={`${ROUTES.PRODUCT_DETAIL.replace(':id', String(item.product_id))}#reviews`}
+                  className="inline-block text-xs font-medium text-blue-600 hover:underline mt-1"
+                >
+                  ★ Đánh giá sản phẩm
+                </Link>
+              )}
             </div>
             <div className="text-sm font-medium text-gray-800 whitespace-nowrap">{formatPrice(item.subtotal)}</div>
           </div>
@@ -145,7 +193,7 @@ export function OrderDetailPage() {
           </div>
           {order.discount_amount > 0 && (
             <div className="flex justify-between">
-              <span>Giảm giá</span>
+              <span>Giảm giá{order.coupon_code ? ` (${order.coupon_code})` : ''}</span>
               <span>-{formatPrice(order.discount_amount)}</span>
             </div>
           )}

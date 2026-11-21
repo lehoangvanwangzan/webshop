@@ -5,10 +5,12 @@ import { useAuthStore } from '@features/auth/stores/auth.store';
 
 /* ─── Khách hàng ─── */
 
-export function useCheckoutPreview() {
+export function useCheckoutPreview(coupon?: string) {
   return useQuery({
-    queryKey: ['checkout-preview'],
-    queryFn: () => ordersApi.checkoutPreview(),
+    queryKey: ['checkout-preview', coupon ?? null],
+    queryFn: () => ordersApi.checkoutPreview(coupon),
+    // Áp / bỏ mã giảm giá không làm trang nháy về trạng thái loading
+    placeholderData: keepPreviousData,
     // Luôn lấy giá / tồn kho mới nhất khi vào trang checkout
     staleTime: 0,
     gcTime: 0,
@@ -82,8 +84,15 @@ export function useAdminOrder(id: number | null) {
 export function useUpdateOrderStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: OrderStatus }) =>
-      adminOrdersApi.updateStatus(id, status),
+    mutationFn: ({
+      id,
+      status,
+      shipping,
+    }: {
+      id: number;
+      status: OrderStatus;
+      shipping?: { shipping_provider_id: number; tracking_number?: string };
+    }) => adminOrdersApi.updateStatus(id, status, shipping),
     onSuccess: (order) => {
       qc.setQueryData(['admin-order', order.id], order);
       qc.invalidateQueries({ queryKey: ['admin-orders'] });

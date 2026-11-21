@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Thu thập sản phẩm Việt Tuấn</title>
+  <style>
+    body { width: 300px; margin: 0; padding: 16px; font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; color: #1f2937; }
+    h1 { font-size: 15px; margin: 0 0 4px; }
+    p { margin: 0 0 12px; color: #6b7280; font-size: 13px; }
+    button { width: 100%; padding: 9px 12px; margin-top: 8px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+    button.primary { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 600; }
+    button:hover { filter: brightness(0.96); }
+    button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    button[hidden] { display: none; }
+    .count { font-size: 13px; color: #374151; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
+  </style>
+</head>
+<body>
+  <h1>Thu thập sản phẩm Việt Tuấn</h1>
+  <p id="hint">Đang kiểm tra trang hiện tại...</p>
+  <button id="collect-current" class="primary" hidden></button>
+  <button id="open-dashboard">Mở bảng điều khiển</button>
+  <div class="count" id="count"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

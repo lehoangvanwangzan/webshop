@@ -29,8 +29,8 @@ export class User {
   role: UserRole;
 
   /** Đường dẫn file avatar, ví dụ: /picture/user/1234567890-abc.jpg */
-  @Column({ length: 255, nullable: true })
-  avatar_url: string;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  avatar_url: string | null;
 
   @Column({ default: true })
   is_active: boolean;

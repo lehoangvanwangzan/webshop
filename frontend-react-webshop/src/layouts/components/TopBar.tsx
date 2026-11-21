@@ -12,6 +12,7 @@ import {
   DashboardOutlined,
   LogoutOutlined,
   DownOutlined,
+  HeartOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@features/auth/stores/auth.store';
 import { ROUTES } from '@routes/routes';
@@ -51,9 +52,19 @@ export function TopBar() {
         },
         { type: 'divider' },
         {
+          key: 'profile',
+          icon: <UserOutlined />,
+          label: <Link to={ROUTES.PROFILE}>Tài khoản của tôi</Link>,
+        },
+        {
           key: 'orders',
           icon: <ProfileOutlined />,
           label: <Link to={ROUTES.ORDERS}>Đơn hàng của tôi</Link>,
+        },
+        {
+          key: 'wishlist',
+          icon: <HeartOutlined />,
+          label: <Link to={ROUTES.WISHLIST}>Sản phẩm yêu thích</Link>,
         },
         ...(user.role === 'admin'
           ? [{

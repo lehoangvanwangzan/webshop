@@ -20,6 +20,15 @@ export const cartApi = {
     const { data } = await apiClient.delete<ApiResponse<Cart>>(`/cart/items/${itemId}`);
     return data.data;
   },
+  /** Giỏ khách chưa đăng nhập: chỉ tính giá / tồn kho */
+  previewGuest: async (items: AddCartItemPayload[]) => {
+    const { data } = await apiClient.post<ApiResponse<Cart>>('/cart/guest/preview', { items });
+    return data.data;
+  },
+  merge: async (items: AddCartItemPayload[]) => {
+    const { data } = await apiClient.post<ApiResponse<Cart>>('/cart/merge', { items });
+    return data.data;
+  },
   clear: async () => {
     const { data } = await apiClient.delete<ApiResponse<Cart>>('/cart');
     return data.data;

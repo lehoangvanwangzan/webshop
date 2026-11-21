@@ -28,6 +28,18 @@ export class UsersService {
     return this.userRepo.findOne({ where: { id } });
   }
 
+  findByIdWithPassword(id: number): Promise<User | null> {
+    return this.userRepo
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.id = :id', { id })
+      .getOne();
+  }
+
+  async setPasswordHash(id: number, hash: string): Promise<void> {
+    await this.userRepo.update(id, { password: hash });
+  }
+
   create(data: Partial<User>): Promise<User> {
     const user = this.userRepo.create(data);
     return this.userRepo.save(user);
@@ -106,7 +118,7 @@ export class UsersService {
   async removeAvatar(id: number): Promise<{ updated: boolean }> {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) throw new NotFoundException(`Người dùng #${id} không tồn tại`);
-    await this.userRepo.update(id, { avatar_url: undefined });
+    await this.userRepo.update(id, { avatar_url: null });
     return { updated: true };
   }
 }

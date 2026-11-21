@@ -22,11 +22,13 @@ import { QueryOrdersDto } from './dto/query-orders.dto';
 import {
   ADMIN_STATUS_TRANSITIONS,
   CUSTOMER_CANCELLABLE_STATUSES,
-  FREE_SHIPPING_THRESHOLD,
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
-  calcShippingFee,
 } from './orders.constants';
+import { SettingsService } from '@features/settings/settings.service';
+import { CouponsService, describeCoupon } from '@features/coupons/coupons.service';
+import { OrderNotificationsService } from './order-notifications.service';
+import { ShippingService } from '@features/shipping/shipping.service';
 
 /** Lưu trong cột shipping_address dạng JSON */
 export interface ShippingAddress {
@@ -66,25 +68,54 @@ export class OrdersService {
     private readonly customersService: CustomersService,
     private readonly cartService: CartService,
     private readonly paymentsService: PaymentsService,
+    private readonly settingsService: SettingsService,
+    private readonly couponsService: CouponsService,
+    private readonly notifications: OrderNotificationsService,
+    private readonly shippingService: ShippingService,
   ) {}
 
   /* ─── Khách hàng ─── */
 
-  /** Dữ liệu cho trang Checkout: giỏ hàng, phí ship, địa chỉ điền sẵn, phương thức thanh toán */
-  async getCheckoutPreview(user: User) {
+  /**
+   * Dữ liệu cho trang Checkout: giỏ hàng, phí ship, địa chỉ điền sẵn, phương thức thanh toán.
+   * couponCode: mã khách vừa nhập — mã không hợp lệ không ném lỗi mà trả về coupon_error để hiển thị.
+   */
+  async getCheckoutPreview(user: User, couponCode?: string) {
     const [cart, customer, paymentMethods] = await Promise.all([
       this.cartService.getCart(user.id),
       this.customersService.findOrCreateByUserId(user.id),
       this.paymentsService.findActive(),
     ]);
-    const shippingFee = calcShippingFee(cart.total_amount);
+    const [shippingFee, freeShippingThreshold] = await Promise.all([
+      this.settingsService.calcShippingFee(cart.total_amount),
+      this.settingsService.get('free_shipping_threshold'),
+    ]);
+
+    let coupon: { code: string; description: string; discount: number } | null = null;
+    let couponError: string | null = null;
+    if (couponCode?.trim()) {
+      try {
+        const applied = await this.couponsService.apply(couponCode, cart.total_amount);
+        coupon = {
+          code: applied.coupon.coupon_code,
+          description: describeCoupon(applied.coupon),
+          discount: applied.discount,
+        };
+      } catch (err) {
+        couponError = err instanceof BadRequestException ? err.message : 'Không áp dụng được mã giảm giá';
+      }
+    }
+    const discount = coupon?.discount ?? 0;
 
     return {
       cart,
       subtotal: cart.total_amount,
       shipping_fee: shippingFee,
-      total_amount: cart.total_amount + shippingFee,
-      free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
+      discount_amount: discount,
+      total_amount: cart.total_amount - discount + shippingFee,
+      free_shipping_threshold: freeShippingThreshold,
+      coupon,
+      coupon_error: couponError,
       address: {
         full_name: user.full_name,
         phone: user.phone ?? '',
@@ -97,7 +128,7 @@ export class OrdersService {
     };
   }
 
-  async create(user: User, dto: CreateOrderDto) {
+  async create(user: User, dto: CreateOrderDto, ipAddr = '') {
     const customer = await this.customersService.findOrCreateByUserId(user.id);
     const paymentMethod = await this.paymentsService.findActiveByCode(dto.payment_method);
     if (!paymentMethod) throw new BadRequestException('Phương thức thanh toán không khả dụng');
@@ -145,8 +176,13 @@ export class OrdersService {
       }
 
       const subtotal = lines.reduce((sum, l) => sum + l.subtotal, 0);
-      const shippingFee = calcShippingFee(subtotal);
-      const totalAmount = subtotal + shippingFee;
+      // Phí ship & điều kiện mã tính trên tạm tính trước giảm giá
+      const shippingFee = await this.settingsService.calcShippingFee(subtotal);
+      const applied = dto.coupon_code
+        ? await this.couponsService.apply(dto.coupon_code, subtotal, manager)
+        : null;
+      const discount = applied?.discount ?? 0;
+      const totalAmount = subtotal - discount + shippingFee;
 
       const shippingAddress: ShippingAddress = {
         full_name: dto.full_name,
@@ -164,13 +200,23 @@ export class OrdersService {
           status: 'pending',
           subtotal,
           shipping_fee: shippingFee,
-          discount_amount: 0,
+          discount_amount: discount,
           tax_amount: 0,
           total_amount: totalAmount,
           shipping_address: JSON.stringify(shippingAddress),
           notes: dto.notes || null,
+          coupon_id: applied?.coupon.id ?? null,
         }),
       );
+
+      if (applied) {
+        await this.couponsService.redeem(manager, {
+          couponId: applied.coupon.id,
+          orderId: order.id,
+          customerId: customer.id,
+          discount,
+        });
+      }
 
       await manager.getRepository(OrderDetail).save(
         lines.map((l) =>
@@ -214,7 +260,24 @@ export class OrdersService {
       return order.id;
     });
 
-    return this.findOneForCustomer(user.id, orderId);
+    const created = await this.findOneForCustomer(user.id, orderId);
+    void this.notifications.orderPlaced(created, { email: user.email, full_name: user.full_name });
+
+    // Thanh toán online: trả link để frontend chuyển khách sang cổng thanh toán
+    const payment_url =
+      paymentMethod.method_code === 'vnpay'
+        ? await this.paymentsService.createVnpayUrl(created, ipAddr)
+        : null;
+    return { ...created, payment_url };
+  }
+
+  /** Thanh toán lại đơn online chưa trả tiền (thanh toán lỗi / khách đóng trang VNPay) */
+  async payOnline(userId: number, orderId: number, ipAddr: string) {
+    const order = await this.findOneForCustomer(userId, orderId);
+    if (!order.can_pay_online) {
+      throw new BadRequestException('Đơn hàng không ở trạng thái chờ thanh toán online');
+    }
+    return { payment_url: await this.paymentsService.createVnpayUrl(order, ipAddr) };
   }
 
   async findAllForCustomer(userId: number, query: QueryOrdersDto) {
@@ -245,6 +308,9 @@ export class OrdersService {
       throw new BadRequestException(
         `Không thể huỷ đơn đang ở trạng thái "${ORDER_STATUS_LABELS[order.status]}". Vui lòng liên hệ cửa hàng.`,
       );
+    }
+    if (order.paid_at) {
+      throw new BadRequestException('Đơn hàng đã thanh toán online. Vui lòng liên hệ cửa hàng để huỷ và hoàn tiền.');
     }
     await this.dataSource.transaction((manager) => this.cancelOrder(manager, order));
     return this.findOneForCustomer(userId, orderId);
@@ -286,7 +352,11 @@ export class OrdersService {
     return { total: Object.values(byStatus).reduce((a, b) => a + b, 0), by_status: byStatus };
   }
 
-  async adminUpdateStatus(orderId: number, status: OrderStatus) {
+  async adminUpdateStatus(
+    orderId: number,
+    status: OrderStatus,
+    shipping: { providerId?: number; trackingNumber?: string } = {},
+  ) {
     const order = await this.orderRepository.findOne({ where: { id: orderId } });
     if (!order) throw new NotFoundException(`Đơn hàng #${orderId} không tồn tại`);
 
@@ -303,9 +373,26 @@ export class OrdersService {
         return;
       }
       const patch: Partial<Order> = { status };
+      if (status === 'shipped') {
+        if (!shipping.providerId) throw new BadRequestException('Vui lòng chọn đơn vị vận chuyển');
+        const address = parseAddress(order.shipping_address);
+        await this.shippingService.createShipment(manager, {
+          orderId: order.id,
+          orderNumber: order.order_number,
+          providerId: shipping.providerId,
+          trackingNumber: shipping.trackingNumber,
+          recipientAddress: address
+            ? [address.full_name, address.phone, address.address, address.ward, address.district, address.city]
+                .filter(Boolean)
+                .join(', ')
+            : order.shipping_address,
+          shippingFee: Number(order.shipping_fee),
+        });
+      }
       if (status === 'delivered') {
-        // COD: giao thành công = đã thu tiền
-        patch.paid_at = new Date();
+        // COD: thu tiền khi giao; đơn online đã có paid_at từ lúc thanh toán thì giữ nguyên
+        patch.paid_at = order.paid_at ?? new Date();
+        await this.shippingService.markDelivered(manager, order.id);
         await this.paymentsService.markPaid(manager, order.id);
         await manager
           .getRepository(Customer)
@@ -321,7 +408,9 @@ export class OrdersService {
       await manager.getRepository(Order).update(order.id, patch);
     });
 
-    return this.adminFindOne(orderId);
+    const updated = await this.adminFindOne(orderId);
+    void this.notifications.statusChanged(updated, updated.customer ?? null);
+    return updated;
   }
 
   /* ─── Helpers ─── */
@@ -333,6 +422,7 @@ export class OrdersService {
       await manager.getRepository(Product).increment({ id: d.product_id }, 'stock', d.quantity);
     }
     await this.paymentsService.cancelPending(manager, order.id);
+    await this.couponsService.releaseForOrder(manager, order.id);
     await manager
       .getRepository(Order)
       .update(order.id, { status: 'cancelled', cancelled_at: new Date() });
@@ -350,6 +440,9 @@ export class OrdersService {
       .leftJoinAndSelect('p.images', 'img')
       .leftJoinAndSelect('o.transactions', 'tx')
       .leftJoinAndSelect('tx.payment_method', 'pm')
+      .leftJoinAndSelect('o.coupon', 'cp')
+      .leftJoinAndSelect('o.shipments', 'sh')
+      .leftJoinAndSelect('sh.provider', 'shp')
       .leftJoinAndSelect('o.customer', 'c')
       .leftJoinAndSelect('c.user', 'u')
       .orderBy('d.id', 'ASC')
@@ -392,15 +485,33 @@ export class OrdersService {
 
   private toResponse(order: Order, withCustomer: boolean) {
     const payment = order.transactions?.find((t) => t.transaction_type === 'payment');
+    const shipment = [...(order.shipments ?? [])].sort((a, b) => b.id - a.id)[0];
     return {
       id: order.id,
       order_number: order.order_number,
       status: order.status,
       status_label: ORDER_STATUS_LABELS[order.status],
-      can_cancel: CUSTOMER_CANCELLABLE_STATUSES.includes(order.status),
+      // Đơn đã thanh toán online phải liên hệ shop để huỷ + hoàn tiền
+      can_cancel: CUSTOMER_CANCELLABLE_STATUSES.includes(order.status) && !order.paid_at,
+      /** Đơn online chờ xác nhận mà chưa thanh toán xong → cho khách thanh toán lại */
+      can_pay_online:
+        order.status === 'pending' &&
+        payment?.payment_method?.method_code === 'vnpay' &&
+        (payment.status === 'pending' || payment.status === 'failed'),
       subtotal: Number(order.subtotal),
       shipping_fee: Number(order.shipping_fee),
       discount_amount: Number(order.discount_amount),
+      coupon_code: order.coupon?.coupon_code ?? null,
+      shipment: shipment
+        ? {
+            provider_name: shipment.provider?.provider_name ?? null,
+            provider_code: shipment.provider?.provider_code ?? null,
+            tracking_number: shipment.tracking_number,
+            status: shipment.status,
+            shipped_date: shipment.shipped_date,
+            actual_delivery_date: shipment.actual_delivery_date,
+          }
+        : null,
       total_amount: Number(order.total_amount),
       shipping_address: parseAddress(order.shipping_address),
       notes: order.notes,

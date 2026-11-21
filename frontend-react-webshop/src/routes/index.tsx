@@ -7,12 +7,15 @@ import { AdminRoute } from './AdminRoute';
 import { ROUTES } from './routes';
 import { LoginPage } from '@features/auth/pages/LoginPage';
 import { RegisterPage } from '@features/auth/pages/RegisterPage';
+import { ForgotPasswordPage } from '@features/auth/pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '@features/auth/pages/ResetPasswordPage';
 import { HomePage } from '@features/home/pages/HomePage';
 import { BrandsPage } from '@features/brands/pages/BrandsPage';
 import { CartPage } from '@features/cart/pages/CartPage';
 import { CheckoutPage } from '@features/orders/pages/CheckoutPage';
 import { MyOrdersPage } from '@features/orders/pages/MyOrdersPage';
 import { OrderDetailPage } from '@features/orders/pages/OrderDetailPage';
+import { PaymentReturnPage } from '@features/orders/pages/PaymentReturnPage';
 import { AdminDashboardPage } from '@features/dashboard/pages/AdminDashboardPage';
 import { AdminProductsPage } from '@features/products/pages/AdminProductsPage';
 import { AdminBannersPage } from '@features/banners/pages/AdminBannersPage';
@@ -22,6 +25,13 @@ import { AdminOrdersPage } from '@features/orders/pages/AdminOrdersPage';
 import { AdminCategoriesPage } from '@features/categories/pages/AdminCategoriesPage';
 import { AdminBrandsPage } from '@features/brands/pages/AdminBrandsPage';
 import { ProductDetailPage } from '@features/products/pages/ProductDetailPage';
+import { ProductsPage } from '@features/products/pages/ProductsPage';
+import { CategoriesPage } from '@features/categories/pages/CategoriesPage';
+import { ProfilePage } from '@features/profile/pages/ProfilePage';
+import { WishlistPage } from '@features/wishlist/pages/WishlistPage';
+import { AdminCouponsPage } from '@features/coupons/pages/AdminCouponsPage';
+import { AdminReviewsPage } from '@features/reviews/pages/AdminReviewsPage';
+import { AdminReturnsPage } from '@features/returns/pages/AdminReturnsPage';
 
 export const router = createBrowserRouter([
   {
@@ -29,6 +39,8 @@ export const router = createBrowserRouter([
     children: [
       { path: ROUTES.LOGIN, element: <LoginPage /> },
       { path: ROUTES.REGISTER, element: <RegisterPage /> },
+      { path: ROUTES.FORGOT_PASSWORD, element: <ForgotPasswordPage /> },
+      { path: ROUTES.RESET_PASSWORD, element: <ResetPasswordPage /> },
     ],
   },
   {
@@ -36,8 +48,10 @@ export const router = createBrowserRouter([
     children: [
       { path: ROUTES.HOME, element: <HomePage /> },
       { path: ROUTES.BRANDS, element: <BrandsPage /> },
-      { path: ROUTES.PRODUCTS, element: <div>Products Page (coming soon)</div> },
+      { path: ROUTES.PRODUCTS, element: <ProductsPage /> },
+      { path: ROUTES.CATEGORIES, element: <CategoriesPage /> },
       { path: ROUTES.PRODUCT_DETAIL, element: <ProductDetailPage /> },
+      { path: ROUTES.CART, element: <CartPage /> },
     ],
   },
   {
@@ -46,11 +60,12 @@ export const router = createBrowserRouter([
       {
         element: <MainLayout />,
         children: [
-          { path: ROUTES.CART, element: <CartPage /> },
           { path: ROUTES.CHECKOUT, element: <CheckoutPage /> },
           { path: ROUTES.ORDERS, element: <MyOrdersPage /> },
           { path: ROUTES.ORDER_DETAIL, element: <OrderDetailPage /> },
-          { path: ROUTES.PROFILE, element: <div>Profile Page (coming soon)</div> },
+          { path: ROUTES.PAYMENT_VNPAY_RETURN, element: <PaymentReturnPage /> },
+          { path: ROUTES.PROFILE, element: <ProfilePage /> },
+          { path: ROUTES.WISHLIST, element: <WishlistPage /> },
         ],
       },
     ],
@@ -70,6 +85,9 @@ export const router = createBrowserRouter([
           { path: ROUTES.ADMIN_SETTINGS, element: <AdminSettingsPage /> },
           { path: ROUTES.ADMIN_CATEGORIES, element: <AdminCategoriesPage /> },
           { path: ROUTES.ADMIN_BRANDS, element: <AdminBrandsPage /> },
+          { path: ROUTES.ADMIN_COUPONS, element: <AdminCouponsPage /> },
+          { path: ROUTES.ADMIN_REVIEWS, element: <AdminReviewsPage /> },
+          { path: ROUTES.ADMIN_RETURNS, element: <AdminReturnsPage /> },
         ],
       },
     ],

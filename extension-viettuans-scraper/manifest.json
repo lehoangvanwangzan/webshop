@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Thu thập sản phẩm Việt Tuấn",
+  "version": "1.0.0",
+  "description": "Thu thập thông tin sản phẩm (tên, SKU, giá, hãng, danh mục, thông số, ảnh, mô tả) từ viettuans.vn và xuất ra JSON / CSV.",
+  "action": {
+    "default_title": "Thu thập sản phẩm Việt Tuấn",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["tabs", "unlimitedStorage"],
+  "host_permissions": ["https://viettuans.vn/*"]
+}

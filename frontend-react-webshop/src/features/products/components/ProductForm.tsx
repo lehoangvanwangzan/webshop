@@ -11,7 +11,7 @@ import {
   CameraOutlined,
 } from '@ant-design/icons';
 import type { UploadProps } from 'antd';
-import { useCategoriesFlat, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../../categories/hooks/useCategories';
+import { useCategories, useCategoriesFlat, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../../categories/hooks/useCategories';
 import { useBrands, useCreateBrand, useUpdateBrand, useDeleteBrand } from '../../brands/hooks/useBrands';
 import { CrudSelect } from '../../../shared/components/CrudSelect';
 import { slugify } from '../../../shared/utils/slugify';
@@ -101,6 +101,21 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
 
   const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
   const brandOptions = brands.map((b) => ({ id: b.id, name: b.name, slug: b.slug }));
+
+  /* Danh mục con phụ thuộc danh mục cha đang chọn */
+  const { data: categoryTree = [] } = useCategories();
+  const selectedCategoryId = Form.useWatch('category_id', form);
+  const childOptions = (categoryTree.find((c) => c.id === selectedCategoryId)?.children ?? []).map((ch) => ({
+    value: ch.id,
+    label: ch.name,
+  }));
+  useEffect(() => {
+    const childId = form.getFieldValue('child_category_id');
+    if (childId && categoryTree.length > 0 && !childOptions.some((o) => o.value === childId)) {
+      form.setFieldValue('child_category_id', null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategoryId, categoryTree]);
   const crudLoading =
     createCategory.isPending || updateCategory.isPending || deleteCategory.isPending;
   const brandCrudLoading =
@@ -127,6 +142,7 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
         discount_price: discount as unknown as number,
         stock: initialValues.stock,
         category_id: initialValues.category_id,
+        child_category_id: initialValues.child_category_id ?? null,
         brand_id: initialValues.brand_id,
         is_active: initialValues.is_active ?? 1,
         is_featured: initialValues.is_featured,
@@ -348,6 +364,22 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
                   </Form.Item>
                 </Col>
               </Row>
+
+              <Form.Item
+                label="Danh mục con"
+                name="child_category_id"
+                normalize={(v) => v ?? null}
+                extra={<span className="text-xs text-slate-400">Dùng cho bộ lọc theo menu danh mục ngoài trang chủ</span>}
+              >
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  options={childOptions}
+                  disabled={!selectedCategoryId || childOptions.length === 0}
+                  placeholder={selectedCategoryId ? 'Chọn danh mục con (tuỳ chọn)...' : 'Chọn danh mục trước'}
+                />
+              </Form.Item>
 
               <Form.Item
                 label="SKU"

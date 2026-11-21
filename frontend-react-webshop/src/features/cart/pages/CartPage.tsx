@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button, Empty, InputNumber, Popconfirm, Spin, Tag } from 'antd';
 import { DeleteOutlined, ShoppingOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useCart, useUpdateCartItem, useRemoveCartItem, useClearCart } from '../hooks/useCart';
+import { useAuthStore } from '@features/auth/stores/auth.store';
 import type { CartItem } from '../types/cart.types';
 import { resolveProductImageUrl } from '@features/products/api/products.api';
 import { COLORS } from '@shared/constants/colors';
@@ -90,6 +91,7 @@ export function CartPage() {
   const { data: cart, isLoading, isError, refetch } = useCart();
   const clearCart = useClearCart();
   const navigate = useNavigate();
+  const isLoggedIn = useAuthStore((s) => !!s.token);
 
   if (isLoading) {
     return (
@@ -182,10 +184,19 @@ export function CartPage() {
               block
               disabled={cart.total_items === 0 || hasUnavailable}
               style={{ background: cart.total_items === 0 || hasUnavailable ? undefined : COLORS.primary, fontWeight: 600 }}
-              onClick={() => navigate(ROUTES.CHECKOUT)}
+              onClick={() =>
+                isLoggedIn
+                  ? navigate(ROUTES.CHECKOUT)
+                  : navigate(ROUTES.LOGIN, { state: { from: ROUTES.CHECKOUT } })
+              }
             >
-              TIẾN HÀNH ĐẶT HÀNG
+              {isLoggedIn ? 'TIẾN HÀNH ĐẶT HÀNG' : 'ĐĂNG NHẬP ĐỂ ĐẶT HÀNG'}
             </Button>
+            {!isLoggedIn && (
+              <p className="text-xs text-gray-400 text-center mt-2">
+                Giỏ hàng sẽ được giữ nguyên sau khi đăng nhập.
+              </p>
+            )}
           </div>
         </div>
       </div>

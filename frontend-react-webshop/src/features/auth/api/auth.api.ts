@@ -21,6 +21,18 @@ export const authApi = {
       .then((res) => res.data.data);
   },
 
+  forgotPassword(email: string) {
+    return apiClient
+      .post<ApiResponse<{ message: string }>>('/auth/forgot-password', { email })
+      .then((res) => res.data.data);
+  },
+
+  resetPassword(token: string, new_password: string) {
+    return apiClient
+      .post<ApiResponse<{ message: string }>>('/auth/reset-password', { token, new_password })
+      .then((res) => res.data.data);
+  },
+
   logout() {
     return apiClient.post('/auth/logout');
   },

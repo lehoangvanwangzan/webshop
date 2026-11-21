@@ -21,13 +21,13 @@ interface ProductGridProps {
  * @component
  */
 export function ProductGrid({ category }: ProductGridProps) {
-  // State lưu trữ category_id đang được chọn để lọc (mặc định là category_id của cha)
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number>(category.id);
+  // Danh mục con đang chọn để lọc (null = tất cả sản phẩm của danh mục cha)
+  const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
 
-  // Lấy danh sách sản phẩm theo category_id đã chọn
   const { data, isLoading, isError } = useProducts({
     is_active: 1,
-    category_id: selectedCategoryId,
+    category_id: category.id,
+    child_category_id: selectedChildId ?? undefined,
     limit: 20,
     page: 1,
   });
@@ -44,16 +44,16 @@ export function ProductGrid({ category }: ProductGridProps) {
         {/* Các liên kết bộ lọc lấy từ danh mục con (shop_child_categories) */}
         <div className="product-grid-filters">
           <button
-            className={`product-grid-filter ${selectedCategoryId === category.id ? 'active' : ''}`}
-            onClick={() => setSelectedCategoryId(category.id)}
+            className={`product-grid-filter ${selectedChildId === null ? 'active' : ''}`}
+            onClick={() => setSelectedChildId(null)}
           >
             Tất cả
           </button>
           {filters.map((child) => (
             <button
               key={child.id}
-              className={`product-grid-filter ${selectedCategoryId === child.id ? 'active' : ''}`}
-              onClick={() => setSelectedCategoryId(child.id)}
+              className={`product-grid-filter ${selectedChildId === child.id ? 'active' : ''}`}
+              onClick={() => setSelectedChildId(child.id)}
             >
               {child.name}
             </button>

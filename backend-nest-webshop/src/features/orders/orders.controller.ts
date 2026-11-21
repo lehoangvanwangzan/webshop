@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   UseGuards,
   Request,
+  Ip,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -25,13 +26,18 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Get('checkout-preview')
-  checkoutPreview(@Request() req: AuthRequest) {
-    return this.ordersService.getCheckoutPreview(req.user);
+  checkoutPreview(@Request() req: AuthRequest, @Query('coupon') coupon?: string) {
+    return this.ordersService.getCheckoutPreview(req.user, coupon);
   }
 
   @Post()
-  create(@Request() req: AuthRequest, @Body() dto: CreateOrderDto) {
-    return this.ordersService.create(req.user, dto);
+  create(@Request() req: AuthRequest, @Body() dto: CreateOrderDto, @Ip() ip: string) {
+    return this.ordersService.create(req.user, dto, ip);
+  }
+
+  @Post(':id/pay')
+  payOnline(@Request() req: AuthRequest, @Param('id', ParseIntPipe) id: number, @Ip() ip: string) {
+    return this.ordersService.payOnline(req.user.id, id, ip);
   }
 
   @Get()

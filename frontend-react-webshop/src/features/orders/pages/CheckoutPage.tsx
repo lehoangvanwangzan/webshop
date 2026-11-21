@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert, App, Button, Empty, Form, Input, Radio, Spin } from 'antd';
-import { ArrowLeftOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ShoppingOutlined, TagOutlined, CloseCircleFilled } from '@ant-design/icons';
 import { useCheckoutPreview, useCreateOrder } from '../hooks/useOrders';
 import type { CreateOrderPayload } from '../types/orders.types';
 import { formatPrice } from '../constants/orderStatus';
@@ -13,15 +13,19 @@ import { ROUTES } from '@routes/routes';
 type FormValues = Omit<CreateOrderPayload, 'payment_method'> & { payment_method: string };
 
 export function CheckoutPage() {
-  const { data: preview, isLoading, isError, refetch } = useCheckoutPreview();
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>();
+  const { data: preview, isLoading, isError, isFetching, refetch } = useCheckoutPreview(appliedCoupon);
   const createOrder = useCreateOrder();
   const [form] = Form.useForm<FormValues>();
   const navigate = useNavigate();
   const { message } = App.useApp();
 
-  // Điền sẵn thông tin người nhận từ hồ sơ / đơn trước
+  // Điền sẵn thông tin người nhận từ hồ sơ / đơn trước — chỉ 1 lần, không ghi đè khi áp mã giảm giá
+  const prefilled = useRef(false);
   useEffect(() => {
-    if (preview) {
+    if (preview && !prefilled.current) {
+      prefilled.current = true;
       form.setFieldsValue({
         ...preview.address,
         payment_method: preview.payment_methods[0]?.code,
@@ -29,9 +33,27 @@ export function CheckoutPage() {
     }
   }, [preview, form]);
 
+  const applyCoupon = () => {
+    const code = couponInput.trim().toUpperCase();
+    if (code) setAppliedCoupon(code);
+  };
+  const removeCoupon = () => {
+    setAppliedCoupon(undefined);
+    setCouponInput('');
+  };
+
   const onFinish = async (values: FormValues) => {
     try {
-      const order = await createOrder.mutateAsync(values);
+      const order = await createOrder.mutateAsync({
+        ...values,
+        // Chỉ gửi mã khi backend đã xác nhận hợp lệ
+        coupon_code: preview?.coupon?.code,
+      });
+      if (order.payment_url) {
+        message.loading('Đang chuyển sang cổng thanh toán VNPay...');
+        window.location.href = order.payment_url;
+        return;
+      }
       message.success(`Đặt hàng thành công! Mã đơn: ${order.order_number}`);
       navigate(ROUTES.ORDER_DETAIL.replace(':id', String(order.id)), { replace: true });
     } catch (err) {
@@ -214,6 +236,47 @@ export function CheckoutPage() {
                   <p className="text-xs text-gray-400">
                     Mua thêm {formatPrice(remainingForFreeShip)} để được miễn phí vận chuyển
                   </p>
+                )}
+                {preview.coupon && (
+                  <div className="flex justify-between text-green-600">
+                    <span>Giảm giá ({preview.coupon.code})</span>
+                    <span>-{formatPrice(preview.coupon.discount)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Mã giảm giá */}
+              <div className="border-t border-gray-100 mt-4 pt-4">
+                {preview.coupon ? (
+                  <div className="flex items-start justify-between gap-2 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-green-700">
+                        <TagOutlined /> {preview.coupon.code}
+                      </div>
+                      <div className="text-xs text-green-700/80">{preview.coupon.description}</div>
+                    </div>
+                    <Button type="text" size="small" icon={<CloseCircleFilled />} onClick={removeCoupon} aria-label="Bỏ mã giảm giá" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-2">
+                      <Input
+                        prefix={<TagOutlined className="text-gray-400" />}
+                        placeholder="Nhập mã giảm giá"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        onPressEnter={(e) => { e.preventDefault(); applyCoupon(); }}
+                        maxLength={50}
+                        status={preview.coupon_error ? 'error' : undefined}
+                      />
+                      <Button onClick={applyCoupon} loading={isFetching && !!appliedCoupon} disabled={!couponInput.trim()}>
+                        Áp dụng
+                      </Button>
+                    </div>
+                    {preview.coupon_error && (
+                      <p className="text-xs text-red-500 mt-1">{preview.coupon_error}</p>
+                    )}
+                  </>
                 )}
               </div>
               <div className="flex justify-between items-baseline border-t border-gray-100 mt-4 pt-4 mb-5">

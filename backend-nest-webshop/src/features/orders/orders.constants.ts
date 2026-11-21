@@ -1,12 +1,6 @@
 import { OrderStatus } from './entities/order.entity';
 
-/** Miễn phí vận chuyển cho đơn từ 2 triệu (khớp với chính sách hiển thị ở trang sản phẩm) */
-export const FREE_SHIPPING_THRESHOLD = 2_000_000;
-/** Phí giao hàng tiêu chuẩn cho đơn dưới ngưỡng miễn phí */
-export const STANDARD_SHIPPING_FEE = 30_000;
-
-export const calcShippingFee = (subtotal: number) =>
-  subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+// Phí vận chuyển & ngưỡng miễn phí ship: cấu hình trong trang Cài đặt (SettingsService.calcShippingFee)
 
 export const ORDER_STATUSES: OrderStatus[] = [
   'pending',

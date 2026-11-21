@@ -44,6 +44,12 @@ export class CreateOrderDto {
   @MaxLength(500)
   notes?: string;
 
-  @IsIn(['cod'], { message: 'Phương thức thanh toán không hợp lệ' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(50)
+  coupon_code?: string;
+
+  @IsIn(['cod', 'vnpay'], { message: 'Phương thức thanh toán không hợp lệ' })
   payment_method: string;
 }

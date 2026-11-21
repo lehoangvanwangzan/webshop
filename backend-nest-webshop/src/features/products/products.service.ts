@@ -14,8 +14,15 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { PaginatedResponse } from '@shared/types/pagination.type';
+import { Category } from '@features/categories/entities/category.entity';
+import { ChildCategory } from '@features/categories/entities/child-category.entity';
+import { Brand } from '@features/brands/entities/brand.entity';
 
 const MAX_IMAGES = 9;
+
+/** Giá bán thực tế — cùng quy tắc với utils/product-price.ts */
+const EFFECTIVE_PRICE_SQL =
+  '(CASE WHEN p.discount_price > 0 AND p.discount_price < p.price THEN p.discount_price ELSE p.price END)';
 
 @Injectable()
 export class ProductsService {
@@ -25,10 +32,48 @@ export class ProductsService {
 
     @InjectRepository(ProductImage)
     private readonly imageRepo: Repository<ProductImage>,
+
+    @InjectRepository(Category)
+    private readonly categoryRepo: Repository<Category>,
+
+    @InjectRepository(ChildCategory)
+    private readonly childCategoryRepo: Repository<ChildCategory>,
+
+    @InjectRepository(Brand)
+    private readonly brandRepo: Repository<Brand>,
   ) {}
 
   async findAll(query: QueryProductsDto): Promise<PaginatedResponse<Product>> {
-    const { page = 1, limit = 20, search, is_active, is_featured, category_id } = query;
+    const {
+      page = 1,
+      limit = 20,
+      search,
+      is_active,
+      is_featured,
+      in_stock,
+      min_price,
+      max_price,
+      sort = 'newest',
+    } = query;
+    let { category_id, child_category_id, brand_id } = query;
+    const empty = { items: [], total: 0, page, limit, totalPages: 0 };
+
+    // Link từ menu dùng slug: slug có thể là danh mục cha hoặc danh mục con
+    if (query.category) {
+      const parent = await this.categoryRepo.findOne({ where: { slug: query.category } });
+      if (parent) {
+        category_id = parent.id;
+      } else {
+        const child = await this.childCategoryRepo.findOne({ where: { slug: query.category } });
+        if (!child) return empty;
+        child_category_id = child.id;
+      }
+    }
+    if (query.brand) {
+      const brand = await this.brandRepo.findOne({ where: { slug: query.brand } });
+      if (!brand) return empty;
+      brand_id = brand.id;
+    }
 
     // 1. Tạo QueryBuilder cơ bản để lọc
     const qb = this.productRepo.createQueryBuilder('p');
@@ -45,34 +90,68 @@ export class ProductsService {
     if (category_id) {
       qb.andWhere('p.category_id = :category_id', { category_id });
     }
+    if (child_category_id) {
+      qb.andWhere('p.child_category_id = :child_category_id', { child_category_id });
+    }
+    if (brand_id) {
+      qb.andWhere('p.brand_id = :brand_id', { brand_id });
+    }
+    if (in_stock) {
+      qb.andWhere('p.stock > 0');
+    }
+    if (min_price !== undefined) {
+      qb.andWhere(`${EFFECTIVE_PRICE_SQL} >= :min_price`, { min_price });
+    }
+    if (max_price !== undefined) {
+      qb.andWhere(`${EFFECTIVE_PRICE_SQL} <= :max_price`, { max_price });
+    }
 
     // 2. Lấy tổng số lượng (để phân trang)
     const total = await qb.getCount();
 
-    // 3. Lấy danh sách ID của trang hiện tại
-    const idItems = await qb
-      .select('p.id')
-      .orderBy('p.created_at', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getMany();
+    // 3. Lấy danh sách ID của trang hiện tại (offset/limit vì qb chưa join, sắp xếp theo biểu thức)
+    qb.select('p.id', 'id');
+    switch (sort) {
+      case 'price_asc':
+        qb.orderBy(EFFECTIVE_PRICE_SQL, 'ASC');
+        break;
+      case 'price_desc':
+        qb.orderBy(EFFECTIVE_PRICE_SQL, 'DESC');
+        break;
+      case 'name_asc':
+        qb.orderBy('p.name', 'ASC');
+        break;
+      case 'featured':
+        qb.orderBy('p.is_featured', 'DESC');
+        break;
+    }
+    qb.addOrderBy('p.created_at', 'DESC').addOrderBy('p.id', 'DESC');
 
-    const ids = idItems.map((r) => r.id);
+    const idRows = await qb
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getRawMany<{ id: number }>();
+
+    const ids = idRows.map((r) => Number(r.id));
 
     if (ids.length === 0) {
       return { items: [], total, page, limit, totalPages: Math.ceil(total / limit) };
     }
 
-    // 4. Lấy đầy đủ thông tin cho các ID này
-    const items = await this.productRepo
+    // 4. Lấy đầy đủ thông tin cho các ID này, giữ nguyên thứ tự ở bước 3
+    const rows = await this.productRepo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.category', 'category')
+      .leftJoinAndSelect('p.child_category', 'child_category')
       .leftJoinAndSelect('p.brand', 'brand')
       .leftJoinAndSelect('p.images', 'images')
+      .leftJoinAndSelect('p.rating_summary', 'rating_summary')
       .where('p.id IN (:...ids)', { ids })
-      .orderBy('p.created_at', 'DESC')
-      .addOrderBy('images.sort_order', 'ASC')
+      .orderBy('images.sort_order', 'ASC')
       .getMany();
+
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const items = ids.map((id) => byId.get(id)).filter((p): p is Product => !!p);
 
     return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
@@ -80,13 +159,29 @@ export class ProductsService {
   async findOne(id: number): Promise<Product> {
     const product = await this.productRepo.findOne({
       where: { id },
-      relations: ['category', 'brand', 'images'],
+      relations: ['category', 'child_category', 'brand', 'images', 'rating_summary'],
       order: { images: { sort_order: 'ASC' } },
     });
     if (!product) {
       throw new NotFoundException(`Sản phẩm #${id} không tồn tại`);
     }
     return product;
+  }
+
+  /** Trang chi tiết: thêm số lượng đã bán (đơn chưa huỷ / hoàn tiền) */
+  async findOneWithStats(id: number): Promise<Product & { sold_count: number }> {
+    const [product, sold] = await Promise.all([
+      this.findOne(id),
+      this.productRepo.manager
+        .createQueryBuilder()
+        .select('COALESCE(SUM(d.quantity), 0)', 'sold')
+        .from('shop_order_details', 'd')
+        .innerJoin('shop_orders', 'o', 'o.id = d.order_id')
+        .where('d.product_id = :id', { id })
+        .andWhere("o.status NOT IN ('cancelled', 'refunded')")
+        .getRawOne<{ sold: string }>(),
+    ]);
+    return Object.assign(product, { sold_count: Number(sold?.sold ?? 0) });
   }
 
   async create(dto: CreateProductDto): Promise<Product> {
@@ -113,10 +208,26 @@ export class ProductsService {
 
   async remove(id: number): Promise<{ deleted: boolean }> {
     await this.findOne(id);
+    const ordered = await this.productRepo.manager
+      .createQueryBuilder()
+      .from('shop_order_details', 'd')
+      .where('d.product_id = :id', { id })
+      .getExists();
+    if (ordered) {
+      throw new BadRequestException('Sản phẩm đã có trong đơn hàng — hãy chuyển sang "Ngừng bán" thay vì xoá');
+    }
+
+    // Các bảng phụ tham chiếu sản phẩm bằng FK RESTRICT → xoá trước
+    await this.productRepo.manager.transaction(async (manager) => {
+      await manager.query('DELETE FROM shop_wishlist_items WHERE product_id = ?', [id]);
+      await manager.query('DELETE FROM shop_product_reviews WHERE product_id = ?', [id]);
+      await manager.query('DELETE FROM shop_product_rating_summary WHERE product_id = ?', [id]);
+      await manager.delete(Product, id);
+    });
+
     // Xoá thư mục ảnh của sản phẩm
     const dir = this.productImageDir(id);
     if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
-    await this.productRepo.delete(id);
     return { deleted: true };
   }
 

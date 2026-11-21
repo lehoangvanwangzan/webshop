@@ -48,6 +48,11 @@ export class CreateProductDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  child_category_id?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
   brand_id?: number;
 
   @IsOptional()

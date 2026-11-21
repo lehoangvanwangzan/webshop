@@ -4,6 +4,7 @@ import { MailOutlined, LockOutlined, ArrowRightOutlined } from '@ant-design/icon
 import { Link, useNavigate, useLocation } from 'react-router';
 import { authApi } from '../api/auth.api';
 import { useAuthStore } from '../stores/auth.store';
+import { mergeGuestCartAfterLogin } from '@features/cart/hooks/useCart';
 import type { LoginDto } from '../types/auth.types';
 import { ROUTES } from '@routes/routes';
 
@@ -24,6 +25,7 @@ export function LoginPage() {
     try {
       const data = await authApi.login(values);
       setAuth(data.user, data.access_token);
+      await mergeGuestCartAfterLogin();
       message.success('Đăng nhập thành công!');
       navigate(from, { replace: true });
     } catch (err: unknown) {
@@ -84,9 +86,9 @@ export function LoginPage() {
           label={
             <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
               <span style={{ fontWeight: 500, color: '#374151' }}>Mật khẩu</span>
-              <a href="#" style={{ fontSize: 13, color: PRIMARY, fontWeight: 500 }}>
+              <Link to={ROUTES.FORGOT_PASSWORD} style={{ fontSize: 13, color: PRIMARY, fontWeight: 500 }}>
                 Quên mật khẩu?
-              </a>
+              </Link>
             </div>
           }
           rules={[

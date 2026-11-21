@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Star,
   ShoppingCart,
-  Heart,
   Truck,
   ShieldCheck,
   ArrowLeftRight,
@@ -30,7 +28,11 @@ import { productsApi, resolveProductImageUrl } from '../api/products.api';
 import { ROUTES } from '@/routes/routes';
 import { Button } from 'antd';
 import { useAddToCart } from '@features/cart/hooks/useCart';
-import { getPriceInfo } from '../utils/price';
+import { getPriceInfo, formatVnd } from '../utils/price';
+import { usePublicSettings } from '@features/settings/hooks/useSettings';
+import { ProductReviews } from '@features/reviews/components/ProductReviews';
+import { WishlistButton } from '@features/wishlist/components/WishlistButton';
+import { StarRating } from '@features/reviews/components/StarRating';
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,16 +49,17 @@ export function ProductDetailPage() {
   // Fetch Related Products (Mocked for now or could use findAll)
   const { data: relatedProductsData } = useQuery({
     queryKey: ['related-products', product?.category_id],
-    queryFn: () => productsApi.findAll({ category_id: product?.category_id, limit: 4 }),
+    queryFn: () => productsApi.findAll({ category_id: product?.category_id, is_active: 1, limit: 5 }),
     enabled: !!product?.category_id,
   });
 
-  const relatedProducts = relatedProductsData?.items.filter(p => p.id !== productId) || [];
+  const relatedProducts = relatedProductsData?.items.filter(p => p.id !== productId).slice(0, 4) || [];
+  const { data: publicSettings } = usePublicSettings();
+  const freeShipThreshold = publicSettings?.free_shipping_threshold ?? 0;
 
   // State
   const [quantity, setQuantity] = useState(1);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isWishlist, setIsWishlist] = useState(false);
 
   const formatPrice = (num: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -105,7 +108,7 @@ export function ProductDetailPage() {
           <ChevronRight size={14} />
           {product.category && (
             <>
-              <li><Link to={`${ROUTES.PRODUCTS}?category_id=${product.category_id}`} className="hover:text-blue-600 transition-colors">{product.category.name}</Link></li>
+              <li><Link to={`${ROUTES.PRODUCTS}?category=${product.category.slug}`} className="hover:text-blue-600 transition-colors">{product.category.name}</Link></li>
               <ChevronRight size={14} />
             </>
           )}
@@ -152,12 +155,7 @@ export function ProductDetailPage() {
                   <ChevronRight size={20} />
                 </button>
 
-                <button
-                  onClick={() => setIsWishlist(!isWishlist)}
-                  className="absolute top-4 right-4 p-3 bg-white/90 backdrop-blur-sm rounded-full shadow-md hover:scale-110 transition-transform z-20"
-                >
-                  <Heart size={24} className={isWishlist ? "fill-red-500 text-red-500" : "text-gray-400"} />
-                </button>
+                <WishlistButton productId={productId} size={24} className="absolute top-4 right-4 p-3 backdrop-blur-sm z-20" />
               </div>
 
               {/* Thumbnails */}
@@ -183,13 +181,18 @@ export function ProductDetailPage() {
                 <span className="text-blue-600 font-bold text-xs uppercase tracking-widest">{product.brand.name}</span>
               )}
               <h1 className="text-2xl font-bold mt-2 leading-tight text-gray-900">{product.name}</h1>
-              <div className="flex items-center gap-2 mt-2 mb-4">
-                <div className="flex text-yellow-400">
-                  {[1, 2, 3, 4, 5].map(i => <Star key={i} size={14} className="fill-current" />)}
-                </div>
-                <span className="text-xs text-gray-500">(128 Đánh giá)</span>
+              <div className="flex items-center gap-2 mt-2 mb-4 flex-wrap">
+                {product.rating_summary && product.rating_summary.total_reviews > 0 ? (
+                  <a href="#reviews" className="flex items-center gap-1.5 hover:opacity-80">
+                    <span className="text-sm font-bold text-gray-800">{product.rating_summary.average_rating.toFixed(1)}</span>
+                    <StarRating value={product.rating_summary.average_rating} />
+                    <span className="text-xs text-gray-500">({product.rating_summary.total_reviews} đánh giá)</span>
+                  </a>
+                ) : (
+                  <a href="#reviews" className="text-xs text-gray-400 hover:text-blue-600">Chưa có đánh giá</a>
+                )}
                 <span className="text-xs text-gray-300">|</span>
-                <span className="text-xs text-gray-500">Đã bán 1.5k+</span>
+                <span className="text-xs text-gray-500">Đã bán {(product.sold_count ?? 0).toLocaleString('vi-VN')}</span>
               </div>
 
               <div className="mb-6 bg-gray-50 p-4 rounded-xl">
@@ -260,7 +263,10 @@ export function ProductDetailPage() {
                 </h3>
                 {[
                   { icon: <PackageCheck size={18} />, title: "Chính hãng", desc: "Đảm bảo 100% hàng thật", color: "text-blue-600" },
-                  { icon: <Truck size={18} />, title: "Giao nhanh", desc: "Miễn phí đơn từ 2 triệu", color: "text-green-600" },
+                  {
+                    icon: <Truck size={18} />, title: "Giao nhanh", color: "text-green-600",
+                    desc: freeShipThreshold > 0 ? `Miễn phí đơn từ ${formatVnd(freeShipThreshold)}` : 'Giao hàng toàn quốc',
+                  },
                   { icon: <ArrowLeftRight size={18} />, title: "Đổi trả", desc: "7 ngày lỗi nhà sản xuất", color: "text-orange-600" },
                   { icon: <CreditCard size={18} />, title: "Trả góp", desc: "Hỗ trợ 0% qua thẻ tín dụng", color: "text-purple-600" }
                 ].map((item, idx) => (
@@ -339,47 +345,7 @@ export function ProductDetailPage() {
             </section>
 
             {/* Reviews Section */}
-            <section className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-gray-100">
-              <div className="border-b border-gray-100 pb-4 mb-6 flex justify-between items-center">
-                <h2 className="text-xl font-bold text-gray-900 uppercase tracking-tight">Đánh giá khách hàng</h2>
-                <button className="text-blue-600 text-sm font-bold border border-blue-600 px-4 py-1.5 rounded-lg hover:bg-blue-50 transition-all">Viết đánh giá</button>
-              </div>
-              <div className="flex flex-col md:flex-row gap-8 items-center bg-gray-50 p-6 rounded-xl mb-8">
-                <div className="text-center px-6 md:border-r border-gray-200">
-                  <div className="text-5xl font-black text-gray-900">4.8</div>
-                  <div className="flex text-yellow-400 my-2">
-                    {[1, 2, 3, 4, 5].map(i => <Star key={i} size={16} className="fill-current" />)}
-                  </div>
-                  <div className="text-[10px] text-gray-400 font-bold uppercase">128 Đánh giá</div>
-                </div>
-                <div className="flex-1 w-full space-y-2">
-                  {[5, 4, 3, 2, 1].map(star => (
-                    <div key={star} className="flex items-center gap-3 text-xs">
-                      <span className="w-3 font-bold">{star}</span>
-                      <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                        <div className="h-full bg-yellow-400" style={{ width: star === 5 ? '80%' : star === 4 ? '15%' : '2%' }}></div>
-                      </div>
-                      <span className="text-gray-400 w-8">{star === 5 ? '80%' : star === 4 ? '15%' : '2%'}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <div className="pb-6 border-b border-gray-100">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">NH</div>
-                    <div>
-                      <div className="font-bold text-sm">Nguyễn Hải</div>
-                      <div className="flex text-yellow-400">
-                        {[1, 2, 3, 4, 5].map(i => <Star key={i} size={10} className="fill-current" />)}
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-sm text-gray-600 italic">"Sản phẩm rất tốt, đóng gói kỹ càng, giao hàng cực nhanh. Rất đáng tiền!"</p>
-                </div>
-              </div>
-            </section>
+            <ProductReviews productId={productId} />
           </div>
 
           {/* Right Column (3/12 = 1/4) */}
@@ -427,7 +393,7 @@ export function ProductDetailPage() {
           <section className="mt-20">
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-2xl font-bold text-gray-900">Sản phẩm tương tự</h2>
-              <Link to={`${ROUTES.PRODUCTS}?category_id=${product.category_id}`} className="text-blue-600 font-bold text-sm hover:underline">
+              <Link to={product.category ? `${ROUTES.PRODUCTS}?category=${product.category.slug}` : ROUTES.PRODUCTS} className="text-blue-600 font-bold text-sm hover:underline">
                 Xem tất cả
               </Link>
             </div>

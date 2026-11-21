@@ -31,6 +31,21 @@ export interface OrderItem {
   subtotal: number;
 }
 
+export interface OrderShipment {
+  provider_name: string | null;
+  provider_code: string | null;
+  tracking_number: string;
+  status: 'pending' | 'picked_up' | 'in_transit' | 'delivered' | 'failed';
+  shipped_date: string | null;
+  actual_delivery_date: string | null;
+}
+
+export interface ShippingProvider {
+  id: number;
+  provider_code: string;
+  provider_name: string;
+}
+
 export interface Order {
   id: number;
   order_number: string;
@@ -38,9 +53,15 @@ export interface Order {
   status_label: string;
   /** Khách còn tự huỷ được không */
   can_cancel: boolean;
+  /** Đơn VNPay chưa thanh toán xong → hiện nút "Thanh toán lại" */
+  can_pay_online: boolean;
   subtotal: number;
   shipping_fee: number;
   discount_amount: number;
+  /** Mã giảm giá đã áp (null nếu không dùng / mã đã bị xoá) */
+  coupon_code: string | null;
+  /** Vận đơn (có khi đơn đã giao cho vận chuyển) */
+  shipment: OrderShipment | null;
   total_amount: number;
   shipping_address: ShippingAddress | null;
   notes: string | null;
@@ -62,14 +83,20 @@ export interface CheckoutPreview {
   cart: Cart;
   subtotal: number;
   shipping_fee: number;
+  discount_amount: number;
   total_amount: number;
   free_shipping_threshold: number;
+  /** Mã đang áp hợp lệ */
+  coupon: { code: string; description: string; discount: number } | null;
+  /** Lý do mã không áp được (hết hạn, chưa đủ giá trị đơn...) */
+  coupon_error: string | null;
   address: Omit<ShippingAddress, 'ward' | 'district'> & { ward: string; district: string };
   payment_methods: { code: string; name: string }[];
 }
 
 export interface CreateOrderPayload extends ShippingAddress {
   notes?: string;
+  coupon_code?: string;
   payment_method: string;
 }
 

@@ -5,6 +5,8 @@ import { resolveProductImageUrl } from '@/features/products/api/products.api';
 import { ROUTES } from '@/routes/routes';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import { formatVnd, getPriceInfo } from '@/features/products/utils/price';
+import { StarRating } from '@/features/reviews/components/StarRating';
+import { WishlistButton } from '@/features/wishlist/components/WishlistButton';
 
 export function ProductCard({ product }: { product: Product }) {
   const imgUrl = product.images?.[0]?.image_url
@@ -21,6 +23,8 @@ export function ProductCard({ product }: { product: Product }) {
         <div className="product-card__badge">BÁN CHẠY</div>
       )}
 
+      <WishlistButton productId={product.id} size={16} className="absolute top-2 right-2 z-10 w-8 h-8" />
+
       <Link to={productDetailUrl} className="block overflow-hidden">
         <img 
           src={imgUrl} 
@@ -33,6 +37,12 @@ export function ProductCard({ product }: { product: Product }) {
         <Link to={productDetailUrl}>
           <div className="product-card__name hover:text-indigo-600 transition-colors">{product.name}</div>
         </Link>
+        {product.rating_summary && product.rating_summary.total_reviews > 0 && (
+          <div className="flex items-center gap-1 mb-2 text-[11px] text-gray-500">
+            <StarRating value={product.rating_summary.average_rating} size={11} />
+            <span>({product.rating_summary.total_reviews})</span>
+          </div>
+        )}
 
         <div className="product-card__footer">
           <div>

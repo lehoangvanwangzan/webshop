@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { productsApi } from '../api/products.api';
 import type {
   ProductQueryParams,
@@ -10,6 +10,8 @@ export function useProducts(params?: ProductQueryParams) {
   return useQuery({
     queryKey: ['products', params],
     queryFn: () => productsApi.findAll(params),
+    // Giữ kết quả cũ khi đổi bộ lọc / trang để lưới không bị nháy
+    placeholderData: keepPreviousData,
   });
 }
 

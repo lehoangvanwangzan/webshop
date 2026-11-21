@@ -1,4 +1,5 @@
 import styles from './MainFooter.module.css';
+import { usePublicSettings } from '@features/settings/hooks/useSettings';
 
 const POLICY_LINKS = [
   'Chính sách bảo hành',
@@ -9,14 +10,22 @@ const POLICY_LINKS = [
 
 /** Responsive: desktop 3 cột → tablet 1 + 2 cột → mobile 1 cột (xem MainFooter.module.css) */
 export function MainFooter() {
+  // Thông tin cửa hàng lấy từ trang Cài đặt (mặc định giống giá trị cũ khi chưa tải xong)
+  const { data: s } = usePublicSettings();
+  const storeName = s?.store_name || 'Hoàng Văn';
+  const phone = s?.store_phone ?? '0934.666.003';
+  const email = s?.store_email ?? 'sales@hoangvan.vn';
+  const address = s?.store_address ?? 'Hà Nội & Hồ Chí Minh';
+  const description = s?.store_description ?? 'Giải pháp công nghệ toàn diện cho doanh nghiệp và cá nhân.';
+
   return (
     <footer className={styles.footer}>
       <div className={styles.grid}>
         {/* Branding */}
         <div className={styles.brand}>
-          <img src="/logo.png" alt="Hoàng Văn" className={styles.logo} />
+          <img src="/logo.png" alt={storeName} className={styles.logo} />
           <p className={styles.text}>
-            Hoàng Văn — Giải pháp công nghệ toàn diện cho doanh nghiệp và cá nhân.
+            {storeName} — {description}
           </p>
         </div>
 
@@ -24,9 +33,16 @@ export function MainFooter() {
         <div>
           <h4 className={styles.heading}>Liên hệ</h4>
           <ul className={styles.list}>
-            <li className={styles.contactItem}><span>📞</span><a href="tel:0934666003">0934.666.003</a></li>
-            <li className={styles.contactItem}><span>✉️</span><a href="mailto:sales@hoangvan.vn">sales@hoangvan.vn</a></li>
-            <li className={styles.contactItem}><span>📍</span><span>Hà Nội &amp; Hồ Chí Minh</span></li>
+            {phone && (
+              <li className={styles.contactItem}><span>📞</span><a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a></li>
+            )}
+            {email && (
+              <li className={styles.contactItem}><span>✉️</span><a href={`mailto:${email}`}>{email}</a></li>
+            )}
+            {address && <li className={styles.contactItem}><span>📍</span><span>{address}</span></li>}
+            {s?.store_website && (
+              <li className={styles.contactItem}><span>🌐</span><a href={s.store_website} target="_blank" rel="noreferrer">{s.store_website.replace(/^https?:\/\//, '')}</a></li>
+            )}
           </ul>
         </div>
 
@@ -42,7 +58,7 @@ export function MainFooter() {
       </div>
 
       <div className={styles.copyright}>
-        © 2026 Hoàng Văn — Giải pháp công nghệ. All rights reserved.
+        © {new Date().getFullYear()} {storeName}. All rights reserved.
       </div>
     </footer>
   );

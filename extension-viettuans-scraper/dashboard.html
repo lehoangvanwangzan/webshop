@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thu thập sản phẩm Việt Tuấn</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>Thu thập sản phẩm Việt Tuấn</h1>
+    <p class="muted">Dữ liệu lấy từ viettuans.vn, lưu trong trình duyệt này. Giữ tab này mở khi đang thu thập.</p>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="collect-title">
+      <h2 id="collect-title">Thu thập</h2>
+
+      <div class="resume" id="resume" hidden>
+        <p id="resume-text"></p>
+        <div class="row">
+          <button id="resume-btn" class="primary">Tiếp tục thu thập</button>
+          <button id="discard-btn">Bỏ việc dang dở</button>
+        </div>
+      </div>
+
+      <form id="url-form" class="row">
+        <label class="grow">
+          <span class="label">Link sản phẩm hoặc danh mục</span>
+          <input id="url-input" type="url" placeholder="https://viettuans.vn/bo-phat-wifi" required />
+        </label>
+        <button type="submit" class="primary" id="url-btn">Thu thập link này</button>
+      </form>
+
+      <div class="row">
+        <button id="sitemap-btn">Thu thập toàn bộ sản phẩm (theo sitemap)</button>
+        <span class="muted" id="sitemap-hint">Khoảng 3.000 sản phẩm, mất 1–2 giờ với độ trễ mặc định.</span>
+      </div>
+
+      <div class="row options">
+        <label>
+          <span class="label">Nghỉ giữa các lần tải (giây)</span>
+          <input id="delay" type="number" min="1" max="30" step="0.5" value="1.5" />
+        </label>
+        <label class="check">
+          <input id="skip-existing" type="checkbox" checked />
+          Bỏ qua sản phẩm đã thu thập (bỏ chọn để cập nhật lại giá)
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" id="progress-panel" aria-labelledby="progress-title" hidden>
+      <h2 id="progress-title">Tiến độ</h2>
+      <p id="status" role="status" aria-live="polite"></p>
+      <progress id="progress" max="1" value="0"></progress>
+      <p class="muted" id="progress-detail"></p>
+      <p class="muted current" id="current"></p>
+      <div class="row">
+        <button id="pause-btn">Tạm dừng</button>
+        <button id="stop-btn" class="danger">Dừng</button>
+      </div>
+      <details id="errors" hidden>
+        <summary id="errors-summary"></summary>
+        <ul id="errors-list"></ul>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="data-title">
+      <div class="row between">
+        <h2 id="data-title">Dữ liệu đã lưu <span class="muted" id="total"></span></h2>
+        <div class="row">
+          <button id="export-csv">Tải CSV</button>
+          <button id="export-csv-lite">Tải CSV (không kèm mô tả)</button>
+          <button id="export-json">Tải JSON</button>
+          <button id="clear-btn" class="danger">Xoá toàn bộ</button>
+        </div>
+      </div>
+      <input id="search" type="search" placeholder="Lọc theo tên, SKU, hãng, danh mục..." aria-label="Lọc sản phẩm" />
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sản phẩm</th>
+              <th>SKU</th>
+              <th>Hãng</th>
+              <th>Danh mục</th>
+              <th class="num">Giá</th>
+              <th class="num">Ảnh</th>
+              <th class="num">Thông số</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="empty">Chưa có sản phẩm nào. Dán một link sản phẩm hoặc danh mục ở trên để bắt đầu.</p>
+      <button id="more-btn" hidden>Xem thêm</button>
+    </section>
+  </main>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

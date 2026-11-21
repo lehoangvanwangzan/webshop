@@ -8,15 +8,35 @@ import type {
   OrderQueryParams,
   OrderStats,
   OrderStatus,
+  ShippingProvider,
 } from '../types/orders.types';
 
+export interface PaymentResult {
+  status: 'success' | 'failed' | 'invalid';
+  message: string;
+  order_id: number | null;
+  order_number: string | null;
+}
+
 export const ordersApi = {
-  checkoutPreview: async () => {
-    const { data } = await apiClient.get<ApiResponse<CheckoutPreview>>('/orders/checkout-preview');
+  checkoutPreview: async (coupon?: string) => {
+    const { data } = await apiClient.get<ApiResponse<CheckoutPreview>>('/orders/checkout-preview', {
+      params: coupon ? { coupon } : undefined,
+    });
     return data.data;
   },
+  /** payment_url có giá trị khi chọn thanh toán online — chuyển khách sang cổng thanh toán */
   create: async (payload: CreateOrderPayload) => {
-    const { data } = await apiClient.post<ApiResponse<Order>>('/orders', payload);
+    const { data } = await apiClient.post<ApiResponse<Order & { payment_url: string | null }>>('/orders', payload);
+    return data.data;
+  },
+  payOnline: async (orderId: number) => {
+    const { data } = await apiClient.post<ApiResponse<{ payment_url: string }>>(`/orders/${orderId}/pay`);
+    return data.data;
+  },
+  /** search: nguyên query string VNPay gắn vào return URL */
+  verifyVnpayReturn: async (search: string) => {
+    const { data } = await apiClient.get<ApiResponse<PaymentResult>>(`/payments/vnpay/return${search}`);
     return data.data;
   },
   findMine: async (params?: OrderQueryParams) => {
@@ -46,8 +66,16 @@ export const adminOrdersApi = {
     const { data } = await apiClient.get<ApiResponse<AdminOrder>>(`/admin/orders/${id}`);
     return data.data;
   },
-  updateStatus: async (id: number, status: OrderStatus) => {
-    const { data } = await apiClient.patch<ApiResponse<AdminOrder>>(`/admin/orders/${id}/status`, { status });
+  updateStatus: async (
+    id: number,
+    status: OrderStatus,
+    shipping?: { shipping_provider_id: number; tracking_number?: string },
+  ) => {
+    const { data } = await apiClient.patch<ApiResponse<AdminOrder>>(`/admin/orders/${id}/status`, { status, ...shipping });
+    return data.data;
+  },
+  shippingProviders: async () => {
+    const { data } = await apiClient.get<ApiResponse<ShippingProvider[]>>('/admin/shipping-providers');
     return data.data;
   },
 };

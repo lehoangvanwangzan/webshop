@@ -14,9 +14,6 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { existsSync, unlinkSync } from 'fs';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -25,41 +22,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from '@features/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '@shared/guards/roles.guard';
 import { Roles } from '@shared/decorators/roles.decorator';
-
-const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-
-/** Cấu hình multer lưu file vào picture/user/ */
-const avatarStorage = diskStorage({
-  destination: join(process.cwd(), 'picture', 'user'),
-  filename: (_req, file, cb) => {
-    const ext = extname(file.originalname).toLowerCase() || '.jpg';
-    const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    cb(null, `${unique}${ext}`);
-  },
-});
-
-const avatarFileFilter = (
-  _req: unknown,
-  file: Express.Multer.File,
-  cb: (err: Error | null, accept: boolean) => void,
-) => {
-  if (!ALLOWED_MIME.includes(file.mimetype)) {
-    cb(new BadRequestException('Chỉ chấp nhận ảnh JPEG, PNG, WebP hoặc GIF'), false);
-  } else {
-    cb(null, true);
-  }
-};
-
-/** Xoá file vật lý cũ nếu tồn tại */
-function deleteOldFile(avatarUrl: string | null | undefined) {
-  if (!avatarUrl) return;
-  try {
-    // avatarUrl dạng /picture/user/xxx.jpg
-    const filePath = join(process.cwd(), avatarUrl);
-    if (existsSync(filePath)) unlinkSync(filePath);
-  } catch { /* bỏ qua lỗi xoá file */ }
-}
+import { avatarUploadOptions, deleteOldFile } from './utils/avatar-upload';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -77,11 +40,7 @@ export class UsersController {
    * Content-Type: multipart/form-data
    */
   @Post()
-  @UseInterceptors(FileInterceptor('avatar', {
-    storage: avatarStorage,
-    fileFilter: avatarFileFilter,
-    limits: { fileSize: MAX_SIZE_BYTES },
-  }))
+  @UseInterceptors(FileInterceptor('avatar', avatarUploadOptions))
   async create(
     @Body() body: Record<string, string>,
     @UploadedFile() file?: Express.Multer.File,
@@ -127,11 +86,7 @@ export class UsersController {
    * Xoá file cũ trước khi lưu file mới
    */
   @Patch(':id/avatar')
-  @UseInterceptors(FileInterceptor('avatar', {
-    storage: avatarStorage,
-    fileFilter: avatarFileFilter,
-    limits: { fileSize: MAX_SIZE_BYTES },
-  }))
+  @UseInterceptors(FileInterceptor('avatar', avatarUploadOptions))
   async updateAvatar(
     @Param('id', ParseIntPipe) id: number,
     @UploadedFile() file?: Express.Multer.File,

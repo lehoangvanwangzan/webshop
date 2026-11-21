@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './core/database/database.module';
 import { LoggerModule } from './core/logger/logger.module';
+import { MailModule } from './core/mail/mail.module';
 import { AuthModule } from '@features/auth/auth.module';
 import { BrandsModule } from '@features/brands/brands.module';
 import { CategoriesModule } from '@features/categories/categories.module';
@@ -15,11 +16,18 @@ import { CustomersModule } from '@features/customers/customers.module';
 import { CartModule } from '@features/cart/cart.module';
 import { PaymentsModule } from '@features/payments/payments.module';
 import { OrdersModule } from '@features/orders/orders.module';
+import { SettingsModule } from '@features/settings/settings.module';
+import { CouponsModule } from '@features/coupons/coupons.module';
+import { ReviewsModule } from '@features/reviews/reviews.module';
+import { WishlistModule } from '@features/wishlist/wishlist.module';
+import { ShippingModule } from '@features/shipping/shipping.module';
+import { ReturnsModule } from '@features/returns/returns.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     LoggerModule,
+    MailModule,
     DatabaseModule,
     AuthModule,
     BrandsModule,
@@ -32,6 +40,12 @@ import { OrdersModule } from '@features/orders/orders.module';
     CartModule,
     PaymentsModule,
     OrdersModule,
+    SettingsModule,
+    CouponsModule,
+    ReviewsModule,
+    WishlistModule,
+    ShippingModule,
+    ReturnsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

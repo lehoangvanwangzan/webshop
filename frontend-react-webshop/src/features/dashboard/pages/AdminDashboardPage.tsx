@@ -7,65 +7,43 @@ import { Link } from 'react-router';
 import { ROUTES } from '@routes/routes';
 import { PageLayout } from '@shared/components/PageLayout';
 import { useDashboardStats } from '../hooks/useDashboardStats';
+import { ORDER_STATUS_LABEL, formatPrice } from '@features/orders/constants/orderStatus';
+import type { OrderStatus } from '@features/orders/types/orders.types';
 
-/* ─── Static mock (các card chưa có API riêng) ─── */
-const STATIC_STATS = [
-  {
-    id: 1, label: 'Tổng Doanh Thu', value: '428.500.000 ₫',
-    change: '+12.5%', up: true, icon: TrendingUp,
-    color: 'text-emerald-600', bg: 'bg-emerald-50',
-  },
-  {
-    id: 2, label: 'Đơn Hàng Mới', value: '1.240',
-    change: '+8.2%', up: true, icon: ShoppingCart,
-    color: 'text-blue-600', bg: 'bg-blue-50',
-  },
-  {
-    id: 3, label: 'Người Dùng', value: null, // ← từ API
-    change: null, up: false, icon: Users,
-    color: 'text-purple-600', bg: 'bg-purple-50',
-  },
-  {
-    id: 4, label: 'Sản Phẩm Đang Bán', value: '312',
-    change: '+4.1%', up: true, icon: Package,
-    color: 'text-orange-600', bg: 'bg-orange-50',
-  },
-];
-
-const ORDERS = [
-  { id: '#ORD-7432', customer: 'Nguyễn Văn A', product: 'Firewall Fortigate 60F', date: '10/05/2026', amount: '32.990.000 ₫', status: 'Hoàn thành' },
-  { id: '#ORD-7431', customer: 'Trần Thị B',   product: 'Switch Ubiquiti UniFi 24',  date: '10/05/2026', amount: '24.500.000 ₫', status: 'Đang xử lý' },
-  { id: '#ORD-7430', customer: 'Lê Văn C',     product: 'NAS Synology DS923+',       date: '09/05/2026', amount: '15.490.000 ₫', status: 'Đã hủy' },
-  { id: '#ORD-7429', customer: 'Phạm Minh D',  product: 'Router MikroTik hEX S',     date: '09/05/2026', amount: '2.900.000 ₫',  status: 'Đang giao' },
-  { id: '#ORD-7428', customer: 'Hoàng Anh E',  product: 'Wifi Ruckus R350',          date: '08/05/2026', amount: '8.200.000 ₫',  status: 'Hoàn thành' },
-];
-
-const ACTIVITY = [
-  { time: '2 phút trước',   text: 'Nguyễn Văn A đã đặt đơn hàng #ORD-7432',         type: 'order'  },
-  { time: '15 phút trước',  text: 'Tồn kho Switch Cisco SG350 còn 2 sản phẩm',        type: 'alert'  },
-  { time: '1 giờ trước',    text: 'Cập nhật giá mới cho Firewall Fortinet dòng 100F',  type: 'update' },
-  { time: '3 giờ trước',    text: 'Hệ thống đã sao lưu dữ liệu thành công',           type: 'system' },
-  { time: '5 giờ trước',    text: 'Trần Thị B đăng ký tài khoản mới',                 type: 'user'   },
-];
-
-const STATUS_STYLE: Record<string, string> = {
-  'Hoàn thành': 'bg-emerald-100 text-emerald-700',
-  'Đang xử lý': 'bg-blue-100 text-blue-700',
-  'Đang giao':  'bg-amber-100 text-amber-700',
-  'Đã hủy':     'bg-rose-100 text-rose-700',
+const STATUS_STYLE: Record<OrderStatus, string> = {
+  pending:    'bg-amber-100 text-amber-700',
+  confirmed:  'bg-blue-100 text-blue-700',
+  processing: 'bg-indigo-100 text-indigo-700',
+  shipped:    'bg-cyan-100 text-cyan-700',
+  delivered:  'bg-emerald-100 text-emerald-700',
+  cancelled:  'bg-rose-100 text-rose-700',
+  refunded:   'bg-purple-100 text-purple-700',
 };
 
-const STATUS_ICON: Record<string, React.ReactNode> = {
-  'Hoàn thành': <CheckCircle className="w-3 h-3" />,
-  'Đang xử lý': <Clock className="w-3 h-3" />,
-  'Đang giao':  <Clock className="w-3 h-3" />,
-  'Đã hủy':     <AlertCircle className="w-3 h-3" />,
+const STATUS_ICON: Partial<Record<OrderStatus, React.ReactNode>> = {
+  delivered: <CheckCircle className="w-3 h-3" />,
+  cancelled: <AlertCircle className="w-3 h-3" />,
+  refunded:  <AlertCircle className="w-3 h-3" />,
 };
 
 const ACTIVITY_DOT: Record<string, string> = {
-  order: 'bg-blue-500', alert: 'bg-rose-500', update: 'bg-amber-500',
-  system: 'bg-emerald-500', user: 'bg-purple-500',
+  order: 'bg-blue-500', alert: 'bg-rose-500', user: 'bg-purple-500',
 };
+
+/** "5 phút trước", "3 giờ trước", "2 ngày trước" */
+function timeAgo(iso: string) {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'Vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} ngày trước`;
+  return new Date(iso).toLocaleDateString('vi-VN');
+}
+
+const formatChange = (pct: number | null | undefined) =>
+  pct === null || pct === undefined ? null : `${pct > 0 ? '+' : ''}${pct}%`;
 
 const DashboardAction = () => (
   <div className="hidden sm:flex flex-col items-end gap-0.5">
@@ -81,41 +59,39 @@ const DashboardAction = () => (
 export function AdminDashboardPage() {
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
 
-  const STATS = STATIC_STATS.map((s) => {
-    if (s.id === 3) {
-      // Card Người Dùng — lấy từ API
-      const count = stats?.total_users;
-      const pct   = stats?.user_change_pct;
-      const up    = stats?.user_change_up ?? true;
-
-      const value = statsLoading
-        ? '…'
-        : count !== undefined ? count.toLocaleString('vi-VN') : '—';
-
-      const change = statsLoading
-        ? '…'
-        : pct !== undefined ? `${pct}%` : '0%';
-
-      return { ...s, value, change, up };
-    }
-    if (s.id === 4) {
-      // Card Sản Phẩm Đang Bán — lấy từ API
-      const count = stats?.total_active_products;
-      const pct   = stats?.product_change_pct;
-      const up    = stats?.product_change_up ?? true;
-
-      const value = statsLoading
-        ? '…'
-        : count !== undefined ? count.toLocaleString('vi-VN') : '—';
-
-      const change = statsLoading
-        ? '…'
-        : pct !== undefined ? `${pct}%` : '0%';
-
-      return { ...s, value, change, up };
-    }
-    return s;
-  });
+  const loadingText = statsLoading ? '…' : '—';
+  const STATS = [
+    {
+      id: 'revenue', label: 'Doanh Thu (đơn đã giao)',
+      value: stats ? formatPrice(stats.revenue.value) : loadingText,
+      change: formatChange(stats?.revenue.change_pct), up: stats?.revenue.up ?? true,
+      icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50',
+      note: undefined as string | undefined,
+    },
+    {
+      id: 'orders', label: 'Đơn Hàng Mới',
+      value: stats ? stats.new_orders.value.toLocaleString('vi-VN') : loadingText,
+      change: formatChange(stats?.new_orders.change_pct), up: stats?.new_orders.up ?? true,
+      icon: ShoppingCart, color: 'text-blue-600', bg: 'bg-blue-50',
+      note: stats && stats.pending_orders > 0 ? `${stats.pending_orders} đơn chờ xác nhận` : undefined,
+    },
+    {
+      id: 'users', label: 'Người Dùng',
+      value: stats ? stats.total_users.toLocaleString('vi-VN') : loadingText,
+      change: formatChange(stats?.user_change_pct), up: stats?.user_change_up ?? true,
+      icon: Users, color: 'text-purple-600', bg: 'bg-purple-50',
+      note: undefined,
+    },
+    {
+      id: 'products', label: 'Sản Phẩm Đang Bán',
+      value: stats ? stats.total_active_products.toLocaleString('vi-VN') : loadingText,
+      change: formatChange(stats?.product_change_pct), up: stats?.product_change_up ?? true,
+      icon: Package, color: 'text-orange-600', bg: 'bg-orange-50',
+      note: undefined,
+    },
+  ];
+  const recentOrders = stats?.recent_orders ?? [];
+  const activity = stats?.activity ?? [];
 
   return (
     <PageLayout
@@ -142,6 +118,11 @@ export function AdminDashboardPage() {
             <div className="mt-4">
               <p className="text-slate-500 text-xs font-medium">{s.label}</p>
               <p className="text-xl font-bold text-slate-800 mt-1">{s.value}</p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                {s.note
+                  ? <span className="text-amber-600 font-semibold">{s.note}</span>
+                  : `${stats?.period_days ?? 30} ngày qua so với kỳ trước`}
+              </p>
             </div>
           </div>
         ))}
@@ -155,7 +136,7 @@ export function AdminDashboardPage() {
           <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
             <h2 className="text-base font-bold text-slate-800">Đơn hàng gần đây</h2>
             <Link
-              to={ROUTES.ORDERS}
+              to={ROUTES.ADMIN_ORDERS}
               className="flex items-center gap-1 text-blue-600 text-xs font-semibold hover:underline"
             >
               Xem tất cả <ArrowRight className="w-3.5 h-3.5" />
@@ -173,19 +154,30 @@ export function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {ORDERS.map((o) => (
-                  <tr key={o.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-3.5 font-mono font-medium text-slate-700 text-xs">{o.id}</td>
-                    <td className="px-6 py-3.5">
-                      <div className="font-medium text-slate-800 text-xs">{o.customer}</div>
-                      <div className="text-slate-400 text-[11px]">{o.product}</div>
+                {recentOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-xs text-slate-400">
+                      {statsLoading ? 'Đang tải…' : 'Chưa có đơn hàng nào'}
                     </td>
-                    <td className="px-6 py-3.5 text-slate-500 text-xs hidden md:table-cell">{o.date}</td>
-                    <td className="px-6 py-3.5 font-semibold text-slate-800 text-xs whitespace-nowrap">{o.amount}</td>
+                  </tr>
+                )}
+                {recentOrders.map((o) => (
+                  <tr key={o.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-6 py-3.5 font-mono font-medium text-slate-700 text-xs">{o.order_number}</td>
                     <td className="px-6 py-3.5">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${STATUS_STYLE[o.status]}`}>
-                        {STATUS_ICON[o.status]}
-                        {o.status}
+                      <div className="font-medium text-slate-800 text-xs">{o.customer_name}</div>
+                      <div className="text-slate-400 text-[11px] line-clamp-1">
+                        {o.first_item ?? '—'}{o.item_count > 1 ? ` và ${o.item_count - 1} sản phẩm khác` : ''}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-500 text-xs hidden md:table-cell">
+                      {new Date(o.created_at).toLocaleDateString('vi-VN')}
+                    </td>
+                    <td className="px-6 py-3.5 font-semibold text-slate-800 text-xs whitespace-nowrap">{formatPrice(o.total_amount)}</td>
+                    <td className="px-6 py-3.5">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${STATUS_STYLE[o.status]}`}>
+                        {STATUS_ICON[o.status] ?? <Clock className="w-3 h-3" />}
+                        {ORDER_STATUS_LABEL[o.status]}
                       </span>
                     </td>
                   </tr>
@@ -197,17 +189,20 @@ export function AdminDashboardPage() {
 
         {/* Activity feed */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-          <h2 className="text-base font-bold text-slate-800 mb-5">Hoạt động hệ thống</h2>
+          <h2 className="text-base font-bold text-slate-800 mb-5">Hoạt động gần đây</h2>
           <div className="space-y-4">
-            {ACTIVITY.map((a, i) => (
+            {activity.length === 0 && (
+              <p className="text-xs text-slate-400">{statsLoading ? 'Đang tải…' : 'Chưa có hoạt động nào'}</p>
+            )}
+            {activity.map((a, i) => (
               <div key={i} className="flex gap-3">
                 <div className="flex flex-col items-center">
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${ACTIVITY_DOT[a.type] ?? 'bg-slate-400'}`} />
-                  {i < ACTIVITY.length - 1 && <div className="w-px flex-1 bg-slate-100 my-1" />}
+                  {i < activity.length - 1 && <div className="w-px flex-1 bg-slate-100 my-1" />}
                 </div>
                 <div className="pb-1">
                   <p className="text-xs text-slate-700 font-medium leading-relaxed">{a.text}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{a.time}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{a.time ? timeAgo(a.time) : 'Cảnh báo tồn kho'}</p>
                 </div>
               </div>
             ))}
@@ -220,7 +215,7 @@ export function AdminDashboardPage() {
         {[
           { to: ROUTES.ADMIN_PRODUCTS, icon: Package, label: 'Quản lý sản phẩm', desc: 'Thêm, sửa, xoá sản phẩm', color: 'text-orange-500', bg: 'bg-orange-50' },
           { to: ROUTES.ADMIN_USERS,    icon: Users,   label: 'Quản lý người dùng', desc: 'Xem và phân quyền tài khoản', color: 'text-purple-500', bg: 'bg-purple-50' },
-          { to: '#',                   icon: LayoutDashboard, label: 'Báo cáo doanh thu', desc: 'Thống kê và xuất báo cáo', color: 'text-blue-500', bg: 'bg-blue-50' },
+          { to: ROUTES.ADMIN_ORDERS,   icon: LayoutDashboard, label: 'Quản lý đơn hàng', desc: 'Xử lý và theo dõi đơn hàng', color: 'text-blue-500', bg: 'bg-blue-50' },
         ].map((q) => (
           <Link
             key={q.to}

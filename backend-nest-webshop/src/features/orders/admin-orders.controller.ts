@@ -39,6 +39,9 @@ export class AdminOrdersController {
 
   @Patch(':id/status')
   updateStatus(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateOrderStatusDto) {
-    return this.ordersService.adminUpdateStatus(id, dto.status);
+    return this.ordersService.adminUpdateStatus(id, dto.status, {
+      providerId: dto.shipping_provider_id,
+      trackingNumber: dto.tracking_number,
+    });
   }
 }

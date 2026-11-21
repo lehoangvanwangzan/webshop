@@ -11,6 +11,8 @@ import {
 import { Customer } from '@features/customers/entities/customer.entity';
 import { Transaction } from '@features/payments/entities/transaction.entity';
 import { OrderDetail } from './order-detail.entity';
+import { Coupon } from '@features/coupons/entities/coupon.entity';
+import { Shipment } from '@features/shipping/entities/shipment.entity';
 
 export type OrderStatus =
   | 'pending'
@@ -22,8 +24,8 @@ export type OrderStatus =
   | 'refunded';
 
 /**
- * synchronize: false — bảng có FK coupon_id → shop_coupons (chưa có entity),
- * nếu để TypeORM đồng bộ nó sẽ xoá FK này. Thay đổi cấu trúc bảng làm bằng SQL tay
+ * synchronize: false — bảng do Prisma tạo, giữ nguyên các FK / index hiện có
+ * (trước đây shop_coupons chưa có entity nên TypeORM đồng bộ sẽ xoá FK coupon_id). Thay đổi cấu trúc bảng làm bằng SQL tay
  * (xem sql/2026-10-06-orders.sql).
  */
 @Entity({ name: 'shop_orders', synchronize: false })
@@ -48,7 +50,7 @@ export class Order {
   @Column({ type: 'decimal', precision: 15, scale: 2 })
   subtotal: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Column({ type: 'decimal', precision: 15, scale: 2, default: 0 })
   discount_amount: number;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
@@ -90,6 +92,10 @@ export class Order {
   })
   updated_at: Date;
 
+  @ManyToOne(() => Coupon, { nullable: true })
+  @JoinColumn({ name: 'coupon_id' })
+  coupon: Coupon | null;
+
   @ManyToOne(() => Customer)
   @JoinColumn({ name: 'customer_id' })
   customer: Customer;
@@ -99,4 +105,7 @@ export class Order {
 
   @OneToMany(() => Transaction, (tx) => tx.order)
   transactions: Transaction[];
+
+  @OneToMany(() => Shipment, (s) => s.order)
+  shipments: Shipment[];
 }
