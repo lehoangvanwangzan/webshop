@@ -3,7 +3,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router';
 import {
   LayoutDashboard, Package, Users, Settings,
   Bell, Menu, X, ShoppingCart, LogOut, ChevronRight, ClipboardList, Image, Tag, Layers, Ticket,
-  MessageSquareText, Undo2,
+  MessageSquareText, Undo2, FileText,
 } from 'lucide-react';
 import { App } from 'antd';
 import { useAuthStore } from '@features/auth/stores/auth.store';
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { to: ROUTES.ADMIN_BANNERS, icon: Image, label: 'Banners' },
   { to: ROUTES.ADMIN_ORDERS, icon: ClipboardList, label: 'Đơn hàng' },
   { to: ROUTES.ADMIN_RETURNS, icon: Undo2, label: 'Đổi trả' },
+  { to: ROUTES.ADMIN_QUOTES, icon: FileText, label: 'Báo giá' },
   { to: ROUTES.ADMIN_COUPONS, icon: Ticket, label: 'Mã giảm giá' },
   { to: ROUTES.ADMIN_REVIEWS, icon: MessageSquareText, label: 'Đánh giá' },
   { to: ROUTES.ADMIN_USERS, icon: Users, label: 'Người dùng' },

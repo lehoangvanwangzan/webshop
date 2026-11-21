@@ -13,6 +13,7 @@ import {
   LogoutOutlined,
   DownOutlined,
   HeartOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@features/auth/stores/auth.store';
 import { ROUTES } from '@routes/routes';
@@ -65,6 +66,11 @@ export function TopBar() {
           key: 'wishlist',
           icon: <HeartOutlined />,
           label: <Link to={ROUTES.WISHLIST}>Sản phẩm yêu thích</Link>,
+        },
+        {
+          key: 'quotes',
+          icon: <FileTextOutlined />,
+          label: <Link to={ROUTES.MY_QUOTES}>Báo giá của tôi</Link>,
         },
         ...(user.role === 'admin'
           ? [{

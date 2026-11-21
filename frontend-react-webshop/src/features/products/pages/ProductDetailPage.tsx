@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useParams, Link } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   ShoppingCart,
@@ -13,8 +13,6 @@ import {
   CreditCard,
   HeadphonesIcon,
   PackageCheck,
-  FileDown,
-  ChevronDown,
   Loader2,
   AlertCircle,
   ChevronLeft
@@ -33,18 +31,31 @@ import { usePublicSettings } from '@features/settings/hooks/useSettings';
 import { ProductReviews } from '@features/reviews/components/ProductReviews';
 import { WishlistButton } from '@features/wishlist/components/WishlistButton';
 import { StarRating } from '@features/reviews/components/StarRating';
+import { Seo } from '@shared/components/Seo';
+import { productPath } from '../utils/productPath';
+import { SpecsPanel } from '../components/SpecsPanel';
+import { CompareButton } from '@features/compare/components/CompareButton';
+import { AddToQuoteButton } from '@features/quotes/components/AddToQuoteButton';
 
 export function ProductDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const productId = Number(id);
+  // Tham số có thể là slug (link chuẩn) hoặc id (link cũ — tự chuyển sang slug)
+  const { id: key = '' } = useParams<{ id: string }>();
+  const isNumericId = /^\d+$/.test(key);
+  const navigate = useNavigate();
   const swiperRef = React.useRef<any>(null);
 
-  // Fetch Product Data
   const { data: product, isLoading, isError } = useQuery({
-    queryKey: ['product', productId],
-    queryFn: () => productsApi.findOne(productId),
-    enabled: !!productId,
+    queryKey: ['product', key],
+    queryFn: () => (isNumericId ? productsApi.findOne(Number(key)) : productsApi.findBySlug(key)),
+    enabled: !!key,
   });
+  const productId = product?.id ?? 0;
+
+  useEffect(() => {
+    if (product && isNumericId && product.slug) {
+      navigate(`${productPath(product)}${window.location.hash}`, { replace: true });
+    }
+  }, [product, isNumericId, navigate]);
 
   // Fetch Related Products (Mocked for now or could use findAll)
   const { data: relatedProductsData } = useQuery({
@@ -99,9 +110,47 @@ export function ProductDetailPage() {
 
   const productImages = product.images?.length ? product.images : [{ id: 0, image_url: '/placeholder.png' }];
   const priceInfo = getPriceInfo(product);
+  const mainImage = product.images?.[0] ? resolveProductImageUrl(product.images[0].image_url) : null;
+
+  // Dữ liệu có cấu trúc schema.org/Product → Google hiển thị giá, tình trạng, sao đánh giá
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    sku: product.sku,
+    description: product.short_description || undefined,
+    image: (product.images ?? []).map((img) => new URL(resolveProductImageUrl(img.image_url), window.location.origin).href),
+    brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
+    category: product.category?.name,
+    offers: {
+      '@type': 'Offer',
+      url: new URL(productPath(product), window.location.origin).href,
+      priceCurrency: 'VND',
+      price: priceInfo.finalPrice,
+      availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+    ...(product.rating_summary && product.rating_summary.total_reviews > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating_summary.average_rating,
+            reviewCount: product.rating_summary.total_reviews,
+          },
+        }
+      : {}),
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
+      <Seo
+        title={product.name}
+        description={product.short_description || product.name}
+        path={productPath(product)}
+        image={mainImage}
+        type="product"
+        jsonLd={jsonLd}
+      />
       <nav className="container mx-auto px-4 py-4 text-sm text-gray-500">
         <ul className="flex items-center gap-2 flex-wrap">
           <li><Link to={ROUTES.HOME} className="hover:text-blue-600 transition-colors">Trang chủ</Link></li>
@@ -251,6 +300,10 @@ export function ProductDetailPage() {
                   className="w-full disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 text-white py-3.5 rounded-xl font-bold hover:bg-blue-700 transition-all uppercase text-sm tracking-wide shadow-lg shadow-blue-200 active:scale-[0.98]">
                   Mua ngay
                 </button>
+                <div className="flex justify-center gap-6 pt-1">
+                  <CompareButton product={product} variant="text" />
+                  <AddToQuoteButton product={product} quantity={quantity} />
+                </div>
               </div>
             </div>
 
@@ -350,40 +403,7 @@ export function ProductDetailPage() {
 
           {/* Right Column (3/12 = 1/4) */}
           <div className="md:col-span-3">
-            <div className="bg-white rounded-2xl overflow-hidden shadow-sm sticky top-8 border border-gray-100">
-              <div className="p-5 border-b border-gray-100 bg-gray-50/50">
-                <h2 className="text-base font-bold text-gray-900 uppercase">Thông số kỹ thuật</h2>
-              </div>
-              <div className="divide-y divide-gray-50">
-                <div className="p-3 text-[10px] uppercase font-bold text-gray-400 bg-gray-50/30">Thông tin cơ bản</div>
-                <div className="flex justify-between p-4 gap-4 transition-colors hover:bg-blue-50/30">
-                  <span className="text-xs font-bold text-gray-500 w-1/2">Mã sản phẩm</span>
-                  <span className="text-xs font-medium text-gray-800 text-right w-1/2">{product.sku}</span>
-                </div>
-                <div className="flex justify-between p-4 gap-4 transition-colors hover:bg-blue-50/30">
-                  <span className="text-xs font-bold text-gray-500 w-1/2">Thương hiệu</span>
-                  <span className="text-xs font-medium text-gray-800 text-right w-1/2">{product.brand?.name || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between p-4 gap-4 transition-colors hover:bg-blue-50/30">
-                  <span className="text-xs font-bold text-gray-500 w-1/2">Danh mục</span>
-                  <span className="text-xs font-medium text-gray-800 text-right w-1/2">{product.category?.name || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between p-4 gap-4 transition-colors hover:bg-blue-50/30">
-                  <span className="text-xs font-bold text-gray-500 w-1/2">Tình trạng</span>
-                  <span className="text-xs font-medium text-green-600 text-right w-1/2">{product.stock > 0 ? 'Còn hàng' : 'Hết hàng'}</span>
-                </div>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <button className="w-full flex items-center justify-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors py-2 group">
-                  <FileDown size={16} className="group-hover:translate-y-0.5 transition-transform" />
-                  <span>Tải Datasheet (PDF)</span>
-                </button>
-                <button className="w-full py-2.5 px-4 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 transition-all flex items-center justify-center gap-1">
-                  Tất cả thông số <ChevronDown size={14} />
-                </button>
-              </div>
-            </div>
+            <SpecsPanel product={product} />
           </div>
 
         </div>
@@ -403,7 +423,7 @@ export function ProductDetailPage() {
                   ? resolveProductImageUrl(p.images[0].image_url)
                   : '/placeholder.png';
                 return (
-                  <Link key={p.id} to={ROUTES.PRODUCT_DETAIL.replace(':id', p.id.toString())} className="group">
+                  <Link key={p.id} to={productPath(p)} className="group">
                     <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                       <div className="aspect-square bg-gray-100 rounded-xl overflow-hidden mb-4 border border-gray-50">
                         <img

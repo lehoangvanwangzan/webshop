@@ -7,7 +7,7 @@ import { Autoplay, Navigation } from 'swiper/modules';
 import 'swiper/css';
 import { useProducts } from '@/features/products/hooks/useProducts';
 import { resolveProductImageUrl } from '@/features/products/api/products.api';
-import { ROUTES } from '@/routes/routes';
+import { productPath } from '@/features/products/utils/productPath';
 import { formatVnd, getPriceInfo } from '@/features/products/utils/price';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import '../styles/HomePage.css';
@@ -109,7 +109,7 @@ export function FeaturedProducts() {
               ? resolveProductImageUrl(p.images[0].image_url)
               : '/placeholder.png';
 
-            const productDetailUrl = ROUTES.PRODUCT_DETAIL.replace(':id', p.id.toString());
+            const productDetailUrl = productPath(p);
             const { finalPrice, originalPrice } = getPriceInfo(p);
 
             return (

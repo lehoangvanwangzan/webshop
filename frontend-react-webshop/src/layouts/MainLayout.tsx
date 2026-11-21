@@ -2,12 +2,13 @@ import { Outlet } from 'react-router';
 import { TopBar } from './components/TopBar';
 import { MainHeader } from './components/MainHeader';
 import { MainFooter } from './components/MainFooter';
+import { CompareBar } from '@features/compare/components/CompareBar';
 
 export function MainLayout() {
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
       {/* Sticky header */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 1000 }}>
+      <div className="print:hidden" style={{ position: 'sticky', top: 0, zIndex: 1000 }}>
         <TopBar />
         <MainHeader />
       </div>
@@ -17,7 +18,10 @@ export function MainLayout() {
         <Outlet />
       </main>
 
-      <MainFooter />
+      <div className="print:hidden">
+        <MainFooter />
+        <CompareBar />
+      </div>
     </div>
   );
 }

@@ -4,9 +4,26 @@ import {
   IsBoolean,
   IsOptional,
   MinLength,
+  MaxLength,
   Min,
+  Max,
+  IsInt,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+export class ProductSpecDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(150)
+  name: string;
+
+  @IsString()
+  @MaxLength(1000)
+  value: string;
+}
 
 export class CreateProductDto {
   @IsString()
@@ -63,4 +80,18 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   is_featured?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ProductSpecDto)
+  specs?: ProductSpecDto[] | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(120)
+  warranty_months?: number;
 }

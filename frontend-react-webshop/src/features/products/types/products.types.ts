@@ -1,3 +1,8 @@
+export interface ProductSpec {
+  name: string;
+  value: string;
+}
+
 export interface ProductImage {
   id: number;
   product_id: number;
@@ -21,6 +26,10 @@ export interface Product {
   category_id: number;
   child_category_id?: number | null;
   brand_id?: number;
+  /** Thông số kỹ thuật [{ name, value }] */
+  specs?: ProductSpec[] | null;
+  /** Thời hạn bảo hành (tháng) */
+  warranty_months?: number;
   created_at: string;
   updated_at: string;
   category?: { id: number; name: string; slug: string };
@@ -47,6 +56,8 @@ export interface CreateProductPayload {
   description?: string;
   is_active?: number;
   is_featured?: boolean;
+  specs?: ProductSpec[] | null;
+  warranty_months?: number;
 }
 
 export type UpdateProductPayload = Partial<CreateProductPayload>;

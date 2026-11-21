@@ -67,6 +67,7 @@ export interface OrderEmailData {
     subtotal: number;
   }[];
   notes?: string | null;
+  invoice?: { company_name: string; tax_code: string; company_address: string; email: string } | null;
 }
 
 export function orderSummary(o: OrderEmailData) {
@@ -98,7 +99,12 @@ export function orderSummary(o: OrderEmailData) {
     </table>
     ${o.payment_method ? `<p style="margin:16px 0 4px;color:#4b5563">Thanh toán: ${esc(o.payment_method)}</p>` : ''}
     ${address ? `<p style="margin:12px 0 4px;font-weight:bold">Giao đến</p><p style="margin:0;color:#4b5563">${address}</p>` : ''}
-    ${o.notes ? `<p style="margin:12px 0 0;color:#4b5563">Ghi chú: ${esc(o.notes)}</p>` : ''}`;
+    ${o.notes ? `<p style="margin:12px 0 0;color:#4b5563">Ghi chú: ${esc(o.notes)}</p>` : ''}
+    ${
+      o.invoice
+        ? `<p style="margin:12px 0 4px;font-weight:bold">Xuất hoá đơn VAT</p><p style="margin:0;color:#4b5563">${esc(o.invoice.company_name)}<br>MST: ${esc(o.invoice.tax_code)}<br>${esc(o.invoice.company_address)}<br>Gửi hoá đơn tới: ${esc(o.invoice.email)}</p>`
+        : ''
+    }`;
 }
 
 export { esc };

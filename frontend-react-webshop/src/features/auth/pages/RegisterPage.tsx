@@ -1,35 +1,31 @@
 import { useState } from 'react';
 import { Form, Input, Button, App } from 'antd';
-import { MailOutlined, LockOutlined, UserOutlined, PhoneOutlined, ArrowRightOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from 'react-router';
+import { MailOutlined, LockOutlined, UserOutlined, PhoneOutlined } from '@ant-design/icons';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { authApi } from '../api/auth.api';
 import type { RegisterDto } from '../types/auth.types';
+import { getApiErrorMessage } from '@features/cart/hooks/useCart';
 import { ROUTES } from '@routes/routes';
+import styles from '@layouts/AuthLayout.module.css';
 
-const PRIMARY = '#6366f1';
-const PRIMARY_DARK = '#4f46e5';
-
-const inputStyle = { borderRadius: 10, borderColor: '#e5e7eb' };
-const labelStyle: React.CSSProperties = { fontWeight: 500, color: '#374151' };
-const iconStyle = { color: '#9ca3af' };
+const iconStyle = { color: '#94a3b8' };
+const optional = <span style={{ color: '#94a3b8', fontWeight: 400 }}>(tuỳ chọn)</span>;
 
 export function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const onFinish = async (values: RegisterDto) => {
+  const onFinish = async ({ full_name, email, password, phone }: RegisterDto) => {
     setLoading(true);
     try {
-      const { confirm_password: _, ...dto } = values;
-      await authApi.register(dto);
-      message.success('Đăng ký thành công! Vui lòng đăng nhập để tiếp tục.');
-      navigate(ROUTES.LOGIN, { replace: true });
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Đăng ký thất bại. Vui lòng thử lại.';
-      message.error(msg);
+      await authApi.register({ full_name, email, password, phone });
+      message.success('Đã tạo tài khoản. Mời bạn đăng nhập.');
+      // Giữ trang cần quay lại (VD: thanh toán) cho bước đăng nhập
+      navigate(ROUTES.LOGIN, { replace: true, state: location.state });
+    } catch (err) {
+      message.error(getApiErrorMessage(err, 'Không tạo được tài khoản. Vui lòng thử lại.'));
     } finally {
       setLoading(false);
     }
@@ -37,90 +33,62 @@ export function RegisterPage() {
 
   return (
     <>
-      {/* Tiêu đề trang */}
-      <div style={{ marginBottom: 28 }}>
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: 44, height: 44, borderRadius: 12,
-          background: `linear-gradient(135deg, ${PRIMARY}, #8b5cf6)`,
-          marginBottom: 16, fontSize: 20,
-        }}>
-          🛍️
-        </div>
-        <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>
-          Tạo tài khoản mới
-        </h2>
-        <p style={{ margin: 0, color: '#6b7280', fontSize: 14 }}>
-          Đăng ký để bắt đầu mua sắm ngay hôm nay
-        </p>
-      </div>
+      <h1 className={styles.title}>Tạo tài khoản</h1>
+      <p className={styles.subtitle}>Để đặt hàng, theo dõi đơn và lưu địa chỉ giao hàng.</p>
 
-      <Form
-        name="register"
-        layout="vertical"
-        onFinish={onFinish}
-        autoComplete="off"
-        requiredMark={false}
-        size="large"
-      >
-        {/* Họ tên + SĐT trên cùng hàng */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
+      <Form name="register" layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0 16px' }}>
           <Form.Item
             name="full_name"
-            label={<span style={labelStyle}>Họ và tên</span>}
+            label="Họ và tên"
             rules={[
-              { required: true, message: 'Vui lòng nhập họ tên' },
+              { required: true, whitespace: true, message: 'Vui lòng nhập họ tên' },
               { min: 2, message: 'Ít nhất 2 ký tự' },
             ]}
           >
-            <Input prefix={<UserOutlined style={iconStyle} />} placeholder="Nguyễn Văn A" style={inputStyle} />
+            <Input prefix={<UserOutlined style={iconStyle} />} placeholder="Nguyễn Văn A" autoComplete="name" />
           </Form.Item>
 
           <Form.Item
             name="phone"
-            label={
-              <span style={labelStyle}>
-                Số điện thoại{' '}
-                <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: 12 }}>(tuỳ chọn)</span>
-              </span>
-            }
-            rules={[{ pattern: /^(0|\+84)[0-9]{9}$/, message: 'SĐT không hợp lệ' }]}
+            label={<span>Số điện thoại {optional}</span>}
+            rules={[{ pattern: /^(0|\+84)[0-9]{9}$/, message: 'Số điện thoại không hợp lệ' }]}
           >
-            <Input prefix={<PhoneOutlined style={iconStyle} />} placeholder="0901234567" style={inputStyle} />
+            <Input prefix={<PhoneOutlined style={iconStyle} />} placeholder="0901234567" autoComplete="tel" />
           </Form.Item>
         </div>
 
         <Form.Item
           name="email"
-          label={<span style={labelStyle}>Email</span>}
+          label="Email"
           rules={[
             { required: true, message: 'Vui lòng nhập email' },
             { type: 'email', message: 'Email không hợp lệ' },
           ]}
         >
-          <Input prefix={<MailOutlined style={iconStyle} />} placeholder="you@example.com" style={inputStyle} />
+          <Input prefix={<MailOutlined style={iconStyle} />} placeholder="ten@congty.vn" autoComplete="email" />
         </Form.Item>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0 16px' }}>
           <Form.Item
             name="password"
-            label={<span style={labelStyle}>Mật khẩu</span>}
+            label="Mật khẩu"
             rules={[
               { required: true, message: 'Vui lòng nhập mật khẩu' },
               { min: 6, message: 'Ít nhất 6 ký tự' },
             ]}
             hasFeedback
           >
-            <Input.Password prefix={<LockOutlined style={iconStyle} />} placeholder="••••••••" style={inputStyle} />
+            <Input.Password prefix={<LockOutlined style={iconStyle} />} autoComplete="new-password" />
           </Form.Item>
 
           <Form.Item
             name="confirm_password"
-            label={<span style={labelStyle}>Xác nhận</span>}
+            label="Nhập lại mật khẩu"
             dependencies={['password']}
             hasFeedback
             rules={[
-              { required: true, message: 'Vui lòng xác nhận' },
+              { required: true, message: 'Vui lòng nhập lại mật khẩu' },
               ({ getFieldValue }) => ({
                 validator(_, value) {
                   if (!value || getFieldValue('password') === value) return Promise.resolve();
@@ -129,62 +97,20 @@ export function RegisterPage() {
               }),
             ]}
           >
-            <Input.Password prefix={<LockOutlined style={iconStyle} />} placeholder="••••••••" style={inputStyle} />
+            <Input.Password prefix={<LockOutlined style={iconStyle} />} autoComplete="new-password" />
           </Form.Item>
         </div>
 
-        <Form.Item style={{ marginBottom: 16, marginTop: 4 }}>
-          <Button
-            type="primary"
-            htmlType="submit"
-            block
-            loading={loading}
-            icon={!loading ? <ArrowRightOutlined /> : undefined}
-            style={{
-              height: 46,
-              borderRadius: 10,
-              fontWeight: 600,
-              fontSize: 15,
-              background: `linear-gradient(135deg, ${PRIMARY}, #8b5cf6)`,
-              border: 'none',
-              boxShadow: `0 4px 14px ${PRIMARY}40`,
-            }}
-          >
+        <Form.Item style={{ marginBottom: 20, marginTop: 8 }}>
+          <Button type="primary" htmlType="submit" block loading={loading} style={{ fontWeight: 600 }}>
             Tạo tài khoản
           </Button>
         </Form.Item>
       </Form>
 
-      <div style={{ textAlign: 'center', marginTop: 8, color: '#6b7280', fontSize: 14 }}>
-        Đã có tài khoản?{' '}
-        <Link to={ROUTES.LOGIN} style={{ color: PRIMARY, fontWeight: 600 }}>
-          Đăng nhập
-        </Link>
-      </div>
-
-      <style>{`
-        .ant-btn-primary:hover {
-          background: linear-gradient(135deg, ${PRIMARY_DARK}, #7c3aed) !important;
-          box-shadow: 0 4px 20px ${PRIMARY}60 !important;
-        }
-        .ant-input-affix-wrapper,
-        .ant-input {
-          background-color: #f5f3ff !important;
-        }
-        .ant-input-affix-wrapper:focus,
-        .ant-input-affix-wrapper-focused {
-          border-color: ${PRIMARY} !important;
-          box-shadow: 0 0 0 3px ${PRIMARY}20 !important;
-          background-color: #fff !important;
-        }
-        .ant-input:-webkit-autofill,
-        .ant-input:-webkit-autofill:hover,
-        .ant-input:-webkit-autofill:focus {
-          -webkit-box-shadow: 0 0 0 1000px #f5f3ff inset !important;
-          -webkit-text-fill-color: #111827 !important;
-          caret-color: #111827;
-        }
-      `}</style>
+      <p className={styles.footnote}>
+        Đã có tài khoản? <Link to={ROUTES.LOGIN} state={location.state}>Đăng nhập</Link>
+      </p>
     </>
   );
 }

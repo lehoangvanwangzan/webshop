@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Alert, App, Button, Empty, Form, Input, Radio, Spin } from 'antd';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Alert, App, Button, Checkbox, Empty, Form, Input, Radio, Spin } from 'antd';
 import { ArrowLeftOutlined, ShoppingOutlined, TagOutlined, CloseCircleFilled } from '@ant-design/icons';
 import { useCheckoutPreview, useCreateOrder } from '../hooks/useOrders';
 import type { CreateOrderPayload } from '../types/orders.types';
@@ -10,12 +10,14 @@ import { resolveProductImageUrl } from '@features/products/api/products.api';
 import { COLORS } from '@shared/constants/colors';
 import { ROUTES } from '@routes/routes';
 
-type FormValues = Omit<CreateOrderPayload, 'payment_method'> & { payment_method: string };
+type FormValues = Omit<CreateOrderPayload, 'payment_method'> & { payment_method: string; need_invoice?: boolean };
 
 export function CheckoutPage() {
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>();
-  const { data: preview, isLoading, isError, isFetching, refetch } = useCheckoutPreview(appliedCoupon);
+  const [params] = useSearchParams();
+  const quoteToken = params.get('quote') ?? undefined;
+  const { data: preview, isLoading, isError, error, isFetching, refetch } = useCheckoutPreview(appliedCoupon, quoteToken);
   const createOrder = useCreateOrder();
   const [form] = Form.useForm<FormValues>();
   const navigate = useNavigate();
@@ -29,6 +31,16 @@ export function CheckoutPage() {
       form.setFieldsValue({
         ...preview.address,
         payment_method: preview.payment_methods[0]?.code,
+        ...(preview.last_invoice && { invoice: preview.last_invoice }),
+        // Báo giá có MST → bật sẵn xuất hoá đơn với thông tin công ty trong báo giá
+        ...(preview.quote?.tax_code && {
+          need_invoice: true,
+          invoice: {
+            ...preview.last_invoice,
+            company_name: preview.quote.company_name ?? preview.last_invoice?.company_name ?? '',
+            tax_code: preview.quote.tax_code,
+          } as CreateOrderPayload['invoice'],
+        }),
       });
     }
   }, [preview, form]);
@@ -42,12 +54,14 @@ export function CheckoutPage() {
     setCouponInput('');
   };
 
-  const onFinish = async (values: FormValues) => {
+  const onFinish = async ({ need_invoice, invoice, ...values }: FormValues) => {
     try {
       const order = await createOrder.mutateAsync({
         ...values,
+        invoice: need_invoice && invoice ? invoice : undefined,
         // Chỉ gửi mã khi backend đã xác nhận hợp lệ
         coupon_code: preview?.coupon?.code,
+        quote_token: quoteToken,
       });
       if (order.payment_url) {
         message.loading('Đang chuyển sang cổng thanh toán VNPay...');
@@ -73,8 +87,14 @@ export function CheckoutPage() {
   if (isError || !preview) {
     return (
       <div className="py-24 text-center">
-        <p className="text-gray-500 mb-4">Không tải được thông tin đặt hàng.</p>
-        <Button onClick={() => refetch()}>Thử lại</Button>
+        <p className="text-gray-500 mb-4">
+          {quoteToken ? getApiErrorMessage(error, 'Không tải được báo giá.') : 'Không tải được thông tin đặt hàng.'}
+        </p>
+        {quoteToken ? (
+          <Link to={ROUTES.QUOTE_VIEW.replace(':token', quoteToken)}><Button>Xem báo giá</Button></Link>
+        ) : (
+          <Button onClick={() => refetch()}>Thử lại</Button>
+        )}
       </div>
     );
   }
@@ -101,21 +121,41 @@ export function CheckoutPage() {
 
   return (
     <div className="py-6">
-      <Link to={ROUTES.CART} className="text-sm text-gray-600 hover:text-red-600">
-        <ArrowLeftOutlined /> Quay lại giỏ hàng
-      </Link>
-      <h1 className="text-xl font-bold text-gray-800 mt-2 mb-4">Đặt hàng</h1>
+      {preview.quote && quoteToken ? (
+        <Link to={ROUTES.QUOTE_VIEW.replace(':token', quoteToken)} className="text-sm text-gray-600 hover:text-red-600">
+          <ArrowLeftOutlined /> Quay lại báo giá
+        </Link>
+      ) : (
+        <Link to={ROUTES.CART} className="text-sm text-gray-600 hover:text-red-600">
+          <ArrowLeftOutlined /> Quay lại giỏ hàng
+        </Link>
+      )}
+      <h1 className="text-xl font-bold text-gray-800 mt-2 mb-4">
+        {preview.quote ? `Đặt hàng theo báo giá ${preview.quote.quote_number}` : 'Đặt hàng'}
+      </h1>
+      {preview.quote && (
+        <Alert
+          className="mb-4"
+          type="info"
+          showIcon
+          message="Đơn giá theo báo giá đã chốt. Giỏ hàng hiện tại của bạn không bị ảnh hưởng."
+        />
+      )}
 
       {unavailable.length > 0 && (
         <Alert
           type="error"
           showIcon
           className="mb-4"
-          message="Một số sản phẩm trong giỏ không còn đủ hàng"
+          message={preview.quote ? 'Kho hiện không đủ hàng cho báo giá này' : 'Một số sản phẩm trong giỏ không còn đủ hàng'}
           description={
             <>
               {unavailable.map((i) => i.product.name).join(', ')}.{' '}
-              <Link to={ROUTES.CART}>Cập nhật giỏ hàng</Link> trước khi đặt.
+              {preview.quote ? (
+                'Vui lòng liên hệ cửa hàng để điều chỉnh số lượng hoặc thời gian giao.'
+              ) : (
+                <><Link to={ROUTES.CART}>Cập nhật giỏ hàng</Link> trước khi đặt.</>
+              )}
             </>
           }
         />
@@ -196,6 +236,60 @@ export function CheckoutPage() {
                 </Radio.Group>
               </Form.Item>
             </div>
+
+            <div className="bg-white rounded-xl border border-gray-100 p-5">
+              <Form.Item name="need_invoice" valuePropName="checked" className="mb-0">
+                <Checkbox>
+                  <span className="font-semibold text-gray-800">Xuất hoá đơn VAT cho công ty</span>
+                </Checkbox>
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(prev, cur) => prev.need_invoice !== cur.need_invoice}>
+                {({ getFieldValue }) =>
+                  getFieldValue('need_invoice') && (
+                    <div className="mt-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
+                        <Form.Item
+                          name={['invoice', 'company_name']}
+                          label="Tên công ty"
+                          className="sm:col-span-2"
+                          rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên công ty' }]}
+                        >
+                          <Input placeholder="Công ty TNHH ..." maxLength={255} />
+                        </Form.Item>
+                        <Form.Item
+                          name={['invoice', 'tax_code']}
+                          label="Mã số thuế"
+                          rules={[
+                            { required: true, message: 'Vui lòng nhập mã số thuế' },
+                            { pattern: /^\s*\d{10}(-\d{3})?\s*$/, message: '10 chữ số (chi nhánh: 10 số-3 số)' },
+                          ]}
+                        >
+                          <Input placeholder="0312345678" maxLength={14} inputMode="numeric" />
+                        </Form.Item>
+                      </div>
+                      <Form.Item
+                        name={['invoice', 'company_address']}
+                        label="Địa chỉ xuất hoá đơn"
+                        rules={[{ required: true, whitespace: true, min: 5, message: 'Vui lòng nhập địa chỉ theo đăng ký kinh doanh' }]}
+                      >
+                        <Input placeholder="Theo giấy đăng ký kinh doanh" maxLength={500} />
+                      </Form.Item>
+                      <Form.Item
+                        name={['invoice', 'email']}
+                        label="Email nhận hoá đơn điện tử"
+                        className="mb-0"
+                        rules={[
+                          { required: true, message: 'Vui lòng nhập email nhận hoá đơn' },
+                          { type: 'email', message: 'Email không hợp lệ' },
+                        ]}
+                      >
+                        <Input placeholder="ketoan@congty.vn" maxLength={150} />
+                      </Form.Item>
+                    </div>
+                  )
+                }
+              </Form.Item>
+            </div>
           </div>
 
           {/* Tóm tắt đơn hàng */}
@@ -245,8 +339,8 @@ export function CheckoutPage() {
                 )}
               </div>
 
-              {/* Mã giảm giá */}
-              <div className="border-t border-gray-100 mt-4 pt-4">
+              {/* Mã giảm giá — không áp dụng cho đơn theo báo giá */}
+              <div className={`border-t border-gray-100 mt-4 pt-4 ${preview.quote ? 'hidden' : ''}`}>
                 {preview.coupon ? (
                   <div className="flex items-start justify-between gap-2 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
                     <div className="min-w-0">

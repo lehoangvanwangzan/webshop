@@ -26,8 +26,12 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Get('checkout-preview')
-  checkoutPreview(@Request() req: AuthRequest, @Query('coupon') coupon?: string) {
-    return this.ordersService.getCheckoutPreview(req.user, coupon);
+  checkoutPreview(
+    @Request() req: AuthRequest,
+    @Query('coupon') coupon?: string,
+    @Query('quote') quote?: string,
+  ) {
+    return this.ordersService.getCheckoutPreview(req.user, coupon, quote);
   }
 
   @Post()

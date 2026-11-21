@@ -5,7 +5,6 @@ import { DeleteOutlined, MessageOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { PageLayout } from '@shared/components/PageLayout';
 import { getApiErrorMessage } from '@features/cart/hooks/useCart';
-import { ROUTES } from '@routes/routes';
 import {
   useAdminReviews,
   useSetReviewVisibility,
@@ -42,7 +41,7 @@ export function AdminReviewsPage() {
       render: (_, r) =>
         r.product ? (
           <Link
-            to={`${ROUTES.PRODUCT_DETAIL.replace(':id', String(r.product.id))}#reviews`}
+            to={`/products/${r.product.id}#reviews`}
             target="_blank"
             className="text-sm text-slate-700 hover:text-blue-600 line-clamp-2"
           >

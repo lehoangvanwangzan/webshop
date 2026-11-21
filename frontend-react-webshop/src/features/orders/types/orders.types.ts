@@ -11,6 +11,14 @@ export type OrderStatus =
 
 export type PaymentStatus = 'pending' | 'processing' | 'success' | 'failed' | 'cancelled';
 
+/** Thông tin xuất hoá đơn VAT */
+export interface InvoiceInfo {
+  company_name: string;
+  tax_code: string;
+  company_address: string;
+  email: string;
+}
+
 export interface ShippingAddress {
   full_name: string;
   phone: string;
@@ -29,6 +37,8 @@ export interface OrderItem {
   quantity: number;
   unit_price: number;
   subtotal: number;
+  /** Serial thiết bị đã giao & hạn bảo hành */
+  serials?: { serial: string; start_date: string | null; end_date: string | null; warranty_months: number }[];
 }
 
 export interface OrderShipment {
@@ -64,6 +74,8 @@ export interface Order {
   shipment: OrderShipment | null;
   total_amount: number;
   shipping_address: ShippingAddress | null;
+  /** null nếu khách không yêu cầu hoá đơn VAT */
+  invoice: InvoiceInfo | null;
   notes: string | null;
   paid_at: string | null;
   cancelled_at: string | null;
@@ -92,12 +104,18 @@ export interface CheckoutPreview {
   coupon_error: string | null;
   address: Omit<ShippingAddress, 'ward' | 'district'> & { ward: string; district: string };
   payment_methods: { code: string; name: string }[];
+  /** Thông tin hoá đơn của đơn gần nhất — điền sẵn */
+  last_invoice: InvoiceInfo | null;
+  /** Có khi đặt hàng theo báo giá (?quote=) — dùng đơn giá đã chốt, không áp mã giảm giá */
+  quote: { quote_number: string; valid_until: string | null; company_name: string | null; tax_code: string | null } | null;
 }
 
 export interface CreateOrderPayload extends ShippingAddress {
   notes?: string;
   coupon_code?: string;
   payment_method: string;
+  invoice?: InvoiceInfo;
+  quote_token?: string;
 }
 
 export interface OrderQueryParams {

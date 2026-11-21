@@ -169,6 +169,22 @@ export class ProductsService {
   }
 
   /** Trang chi tiết: thêm số lượng đã bán (đơn chưa huỷ / hoàn tiền) */
+  /** Trang chi tiết theo slug (link thân thiện SEO) */
+  async findBySlugWithStats(slug: string): Promise<Product & { sold_count: number }> {
+    const found = await this.productRepo.findOne({ select: { id: true }, where: { slug } });
+    if (!found) throw new NotFoundException(`Sản phẩm "${slug}" không tồn tại`);
+    return this.findOneWithStats(found.id);
+  }
+
+  /** Dữ liệu cho sitemap.xml: sản phẩm đang bán */
+  findForSitemap() {
+    return this.productRepo.find({
+      select: { slug: true, updated_at: true },
+      where: { is_active: 1 },
+      order: { updated_at: 'DESC' },
+    });
+  }
+
   async findOneWithStats(id: number): Promise<Product & { sold_count: number }> {
     const [product, sold] = await Promise.all([
       this.findOne(id),

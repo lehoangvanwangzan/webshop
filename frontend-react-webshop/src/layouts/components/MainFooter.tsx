@@ -1,5 +1,7 @@
 import styles from './MainFooter.module.css';
+import { Link } from 'react-router';
 import { usePublicSettings } from '@features/settings/hooks/useSettings';
+import { ROUTES } from '@routes/routes';
 
 const POLICY_LINKS = [
   'Chính sách bảo hành',
@@ -50,6 +52,7 @@ export function MainFooter() {
         <div>
           <h4 className={styles.heading}>Chính sách</h4>
           <ul className={styles.list}>
+            <li><Link to={ROUTES.WARRANTY}>Tra cứu bảo hành</Link></li>
             {POLICY_LINKS.map((t) => (
               <li key={t}><a href="#">{t}</a></li>
             ))}

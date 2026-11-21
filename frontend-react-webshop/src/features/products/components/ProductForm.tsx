@@ -22,6 +22,7 @@ import {
 import { resolveProductImageUrl, productsApi } from '../api/products.api';
 import type { Product, ProductImage, CreateProductPayload } from '../types/products.types';
 import { RichTextEditor } from '../../../shared/components/RichTextEditor';
+import { SpecsEditor } from './SpecsEditor';
 
 const MAX_IMAGES = 9;
 
@@ -146,10 +147,12 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
         brand_id: initialValues.brand_id,
         is_active: initialValues.is_active ?? 1,
         is_featured: initialValues.is_featured,
+        specs: initialValues.specs ?? [],
+        warranty_months: initialValues.warranty_months ?? 12,
       });
     } else {
       form.resetFields();
-      form.setFieldsValue({ is_active: 1, is_featured: false, stock: 0 });
+      form.setFieldsValue({ is_active: 1, is_featured: false, stock: 0, specs: [], warranty_months: 12 });
       setPriceValue(null);
       setDiscountValue(null);
     }
@@ -193,7 +196,14 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
     }
   };
 
-  const handleSubmit = async (values: CreateProductPayload) => {
+  const handleSubmit = async (formValues: CreateProductPayload) => {
+    // Bỏ dòng thông số trống, cắt khoảng trắng thừa
+    const values: CreateProductPayload = {
+      ...formValues,
+      specs: (formValues.specs ?? [])
+        .filter((s) => s?.name?.trim() && s?.value?.trim())
+        .map((s) => ({ name: s.name.trim(), value: s.value.trim() })),
+    };
     try {
       if (isEditMode) {
         await updateProduct.mutateAsync({ id: initialValues!.id, payload: values });
@@ -478,6 +488,23 @@ export function ProductForm({ initialValues, onSuccess, onCancel }: Props) {
                   </Form.Item>
                 </Col>
               </Row>
+              <Row gutter={16}>
+                <Col span={8}>
+                  <Form.Item
+                    label="Bảo hành"
+                    name="warranty_months"
+                    extra={<span className="text-xs text-slate-400">Dùng khi tra cứu bảo hành theo serial</span>}
+                  >
+                    <InputNumber size="large" className="w-full" min={0} max={120} precision={0} addonAfter="tháng" />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </Card>
+
+            {/* ── Card: Thông số kỹ thuật ── */}
+            <Card className="rounded-2xl border border-slate-100 shadow-sm" styles={{ body: { padding: 24 } }}>
+              <SectionHeader icon={<BarcodeOutlined />} title="Thông số kỹ thuật" />
+              <SpecsEditor form={form} />
             </Card>
 
             {/* ── Card: Mô tả sản phẩm ── */}

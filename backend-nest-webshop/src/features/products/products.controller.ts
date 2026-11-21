@@ -33,6 +33,11 @@ export class ProductsController {
     return this.productsService.findAll(query);
   }
 
+  @Get('slug/:slug')
+  findBySlug(@Param('slug') slug: string) {
+    return this.productsService.findBySlugWithStats(slug);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.productsService.findOneWithStats(id);

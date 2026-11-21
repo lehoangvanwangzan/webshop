@@ -14,4 +14,15 @@ export default defineConfig({
       '@routes': path.resolve(__dirname, './src/routes'),
     },
   },
+  server: {
+    // Cho phép máy khác trong mạng truy cập bằng IP (http://<IP máy này>:5173)
+    host: true,
+    port: 5173,
+    // API & ảnh đi qua Vite → trình duyệt chỉ cần gọi cổng 5173, vào bằng IP nào cũng chạy
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/picture': 'http://localhost:3000',
+      '/sitemap.xml': 'http://localhost:3000',
+    },
+  },
 })

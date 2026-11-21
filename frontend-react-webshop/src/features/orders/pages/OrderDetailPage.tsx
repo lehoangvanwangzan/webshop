@@ -113,6 +113,15 @@ export function OrderDetailPage() {
           <p className="text-gray-600 mt-1">{addr?.phone}</p>
           <p className="text-gray-600 mt-1">{formatAddress(addr)}</p>
           {order.notes && <p className="text-gray-500 mt-3 italic">Ghi chú: {order.notes}</p>}
+          {order.invoice && (
+            <div className="mt-4 pt-3 border-t border-gray-100">
+              <p className="font-medium text-gray-800 m-0">Xuất hoá đơn VAT</p>
+              <p className="text-gray-600 mt-1 m-0">{order.invoice.company_name}</p>
+              <p className="text-gray-600 m-0">MST: {order.invoice.tax_code}</p>
+              <p className="text-gray-600 m-0">{order.invoice.company_address}</p>
+              <p className="text-gray-400 m-0">Gửi hoá đơn tới {order.invoice.email}</p>
+            </div>
+          )}
         </div>
         <div className="bg-white rounded-xl border border-gray-100 p-5 text-sm">
           <h2 className="font-semibold text-gray-800 mb-3">Thanh toán</h2>
@@ -169,6 +178,16 @@ export function OrderDetailPage() {
               <p className="text-xs text-gray-400 mt-1">
                 {formatPrice(item.unit_price)} × {item.quantity}
               </p>
+              {(item.serials ?? []).length > 0 && (
+                <ul className="mt-1 text-xs text-gray-500 space-y-0.5 list-none p-0">
+                  {item.serials!.map((s) => (
+                    <li key={s.serial}>
+                      S/N <Link to={`${ROUTES.WARRANTY}?serial=${encodeURIComponent(s.serial)}`} className="font-mono text-gray-700 hover:text-red-600">{s.serial}</Link>
+                      {s.end_date ? ` · bảo hành đến ${new Date(s.end_date).toLocaleDateString('vi-VN')}` : ' · bảo hành tính từ ngày nhận hàng'}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {order.status === 'delivered' && (
                 <Link
                   to={`${ROUTES.PRODUCT_DETAIL.replace(':id', String(item.product_id))}#reviews`}

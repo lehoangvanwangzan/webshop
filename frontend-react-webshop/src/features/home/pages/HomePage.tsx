@@ -6,12 +6,14 @@ import { FeaturedProducts } from '../components/FeaturedProducts';
 import { ProductGrid } from '../components/ProductGrid';
 import { HomeCategories } from '../components/HomeCategories';
 import { PromoBanners } from '../components/PromoBanners';
+import { Seo } from '@shared/components/Seo';
 
 export function HomePage() {
   const { data: categories, isLoading, isError } = useCategories();
 
   return (
     <div style={{ paddingTop: 16 }}>
+      <Seo path="/" />
       {/* Hero section: sidebar + banner */}
       <div className="home-container">
         <div style={{ display: 'flex', gap: 16, paddingBottom: 16, alignItems: 'stretch' }}>

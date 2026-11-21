@@ -13,6 +13,7 @@ import { formatVnd } from '../utils/price';
 import type { ProductSort } from '../types/products.types';
 import type { Category } from '@features/categories/types/categories.types';
 import type { Brand } from '@features/brands/types/brands.types';
+import { Seo } from '@shared/components/Seo';
 
 const PAGE_SIZE = 20;
 
@@ -105,6 +106,17 @@ export function ProductsPage() {
 
   return (
     <div className="py-4">
+      <Seo
+        title={title}
+        description={
+          activeCategory
+            ? `${activeCategory.child?.name ?? activeCategory.parent.name} chính hãng${activeBrand ? ` ${activeBrand.name}` : ''}: so sánh thông số, giá và tình trạng còn hàng.`
+            : undefined
+        }
+        path={categorySlug ? `${ROUTES.PRODUCTS}?category=${categorySlug}` : ROUTES.PRODUCTS}
+        // Trang kết quả tìm kiếm / lọc giá không nên được Google lập chỉ mục
+        noindex={!!q || minPrice !== undefined || maxPrice !== undefined || page > 1}
+      />
       <Breadcrumb
         style={{ marginBottom: 16, fontSize: 13 }}
         items={[

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Input, Pagination, Popconfirm, Spin, Tag } from 'antd';
 import { PageLayout } from '@shared/components/PageLayout';
-import { Clock, ChevronRight, User, MapPin, CreditCard, Truck } from 'lucide-react';
+import { Clock, ChevronRight, User, MapPin, CreditCard, Truck, FileText } from 'lucide-react';
 import { useAdminOrder, useAdminOrderStats, useAdminOrders, useUpdateOrderStatus } from '../hooks/useOrders';
 import type { AdminOrder, OrderStatus } from '../types/orders.types';
 import { OrderStatusSteps } from '../components/OrderStatusSteps';
 import { ShipOrderModal, type ShipOrderValues } from '../components/ShipOrderModal';
+import { OrderSerialsEditor } from '@features/warranty/components/OrderSerialsEditor';
 import {
   ORDER_ACTION_LABEL,
   ORDER_STATUS_COLOR,
@@ -139,6 +140,17 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
               <p className="text-slate-600">{formatAddress(order.shipping_address)}</p>
               {order.notes && <p className="text-slate-500 italic mt-2">Ghi chú: {order.notes}</p>}
             </div>
+            {order.invoice && (
+              <div className="p-4 bg-amber-50 rounded-xl sm:col-span-2">
+                <p className="text-[10px] font-bold text-amber-700 uppercase mb-2 flex items-center gap-1">
+                  <FileText className="w-3 h-3" /> Xuất hoá đơn VAT
+                </p>
+                <p className="font-semibold text-slate-800">{order.invoice.company_name}</p>
+                <p className="text-slate-600 text-xs">MST: <span className="font-mono">{order.invoice.tax_code}</span></p>
+                <p className="text-slate-600 text-xs">{order.invoice.company_address}</p>
+                <p className="text-slate-500 text-xs">Gửi hoá đơn tới: {order.invoice.email}</p>
+              </div>
+            )}
             {order.shipment && (
               <div className="p-4 bg-slate-50 rounded-xl sm:col-span-2">
                 <p className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1">
@@ -170,6 +182,9 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
                 <p className="text-sm font-semibold text-slate-800 whitespace-nowrap">{formatPrice(item.subtotal)}</p>
               </div>
             ))}
+            <div className="pt-3">
+              <OrderSerialsEditor key={`${order.id}-${order.updated_at}`} order={order} />
+            </div>
             <div className="pt-3 space-y-1 text-sm text-slate-600">
               <div className="flex justify-between"><span>Tạm tính</span><span>{formatPrice(order.subtotal)}</span></div>
               <div className="flex justify-between">

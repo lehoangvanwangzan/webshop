@@ -22,6 +22,9 @@ import { ReviewsModule } from '@features/reviews/reviews.module';
 import { WishlistModule } from '@features/wishlist/wishlist.module';
 import { ShippingModule } from '@features/shipping/shipping.module';
 import { ReturnsModule } from '@features/returns/returns.module';
+import { SeoModule } from '@features/seo/seo.module';
+import { WarrantyModule } from '@features/warranty/warranty.module';
+import { QuotesModule } from '@features/quotes/quotes.module';
 
 @Module({
   imports: [
@@ -46,6 +49,9 @@ import { ReturnsModule } from '@features/returns/returns.module';
     WishlistModule,
     ShippingModule,
     ReturnsModule,
+    SeoModule,
+    WarrantyModule,
+    QuotesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

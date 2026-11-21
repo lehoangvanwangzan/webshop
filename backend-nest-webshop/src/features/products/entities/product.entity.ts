@@ -16,6 +16,11 @@ import { ProductImage } from './product-image.entity';
 import { decimalTransformer } from '@shared/utils/decimal.transformer';
 import { ProductRatingSummary } from '@features/reviews/entities/product-rating-summary.entity';
 
+export interface ProductSpec {
+  name: string;
+  value: string;
+}
+
 @Entity('shop_products')
 export class Product {
   @PrimaryGeneratedColumn()
@@ -63,6 +68,14 @@ export class Product {
 
   @Column({ nullable: true })
   brand_id: number;
+
+  /** Thông số kỹ thuật dạng [{ name, value }] — dùng cho trang chi tiết & so sánh */
+  @Column({ type: 'json', nullable: true })
+  specs: ProductSpec[] | null;
+
+  /** Thời hạn bảo hành (tháng) — dùng khi kích hoạt bảo hành theo serial */
+  @Column({ type: 'int', default: 12 })
+  warranty_months: number;
 
   @CreateDateColumn()
   created_at: Date;

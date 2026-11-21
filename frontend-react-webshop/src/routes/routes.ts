@@ -15,6 +15,11 @@ export const ROUTES = {
   PAYMENT_VNPAY_RETURN: '/payment/vnpay-return',
   PROFILE: '/profile',
   WISHLIST: '/wishlist',
+  COMPARE: '/compare',
+  WARRANTY: '/bao-hanh',
+  QUOTE_REQUEST: '/quote',
+  QUOTE_VIEW: '/quotes/view/:token',
+  MY_QUOTES: '/quotes',
   ADMIN: '/admin',
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_PRODUCTS: '/admin/products',
@@ -27,4 +32,5 @@ export const ROUTES = {
   ADMIN_COUPONS: '/admin/coupons',
   ADMIN_REVIEWS: '/admin/reviews',
   ADMIN_RETURNS: '/admin/returns',
+  ADMIN_QUOTES: '/admin/quotes',
 } as const;

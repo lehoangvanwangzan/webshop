@@ -1,0 +1,263 @@
+/* Trang đăng nhập / đăng ký — nhận diện Hoàng Văn (đỏ thương hiệu, vàng từ chữ logo) */
+.root {
+  --brand: #dc2626;
+  --brand-deep: #b91c1c;
+  --brand-ink: #7f1d1d;
+  --gold: #e8b43a;
+  --ink: #1e293b;
+  --muted: #64748b;
+  --line: #e2e8f0;
+
+  display: flex;
+  min-height: 100vh;
+  font-family: 'Be Vietnam Pro', system-ui, 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: #fff;
+}
+
+/* ─── Cột thương hiệu ─── */
+
+.brandPanel {
+  flex: 0 0 44%;
+  max-width: 640px;
+  background: var(--brand-deep);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 48px 32px;
+  box-sizing: border-box;
+}
+
+.logoChip {
+  align-self: flex-start;
+  display: block;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 14px;
+  line-height: 0;
+}
+
+.logoChip img {
+  height: 72px;
+  width: auto;
+}
+
+.logoChip:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.topology {
+  width: 100%;
+  max-width: 400px;
+  margin: 32px auto 8px;
+  overflow: visible;
+}
+
+.link {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 700ms ease-out forwards;
+}
+
+.core rect:first-child {
+  fill: #fff;
+}
+
+.port {
+  fill: var(--brand-ink);
+}
+
+.led {
+  fill: var(--gold);
+}
+
+.node {
+  opacity: 0;
+  animation: appear 400ms ease-out forwards;
+}
+
+.node circle {
+  fill: var(--brand-deep);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.node text {
+  fill: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes appear {
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link { animation: none; stroke-dashoffset: 0; }
+  .node { animation: none; opacity: 1; }
+}
+
+.headline {
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 24px 0 20px;
+  max-width: 18ch;
+}
+
+.benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 40ch;
+}
+
+.benefits li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+/* Vạch vàng ngắn thay cho dấu đầu dòng — màu lấy từ chữ trong logo */
+.benefits li::before {
+  content: '';
+  flex: 0 0 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--gold);
+  transform: translateY(-4px);
+}
+
+.support {
+  margin-top: auto;
+  padding-top: 32px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.support a {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.support a:hover {
+  border-bottom-color: #fff;
+}
+
+/* ─── Cột form ─── */
+
+.formPanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 24px 40px;
+  overflow-y: auto;
+}
+
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 6px 0;
+}
+
+.backLink:hover {
+  color: var(--brand);
+}
+
+.formWrap {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  padding-top: 24px;
+}
+
+/* Logo chỉ hiện trên điện thoại (khi cột thương hiệu bị ẩn) */
+.mobileLogo {
+  display: none;
+  height: 64px;
+  width: auto;
+  margin-bottom: 24px;
+}
+
+/* Màn hình thấp (laptop 768–820px): thu gọn sơ đồ để cột thương hiệu không bị tràn */
+@media (max-height: 820px) {
+  .brandPanel { padding-top: 28px; padding-bottom: 24px; }
+  .topology { max-width: 300px; margin-top: 16px; }
+  .headline { font-size: 26px; margin-top: 16px; }
+}
+
+@media (max-width: 900px) {
+  .brandPanel { display: none; }
+  .mobileLogo { display: block; }
+  .formWrap { padding-top: 8px; }
+}
+
+/* ─── Dùng chung cho các trang trong layout ─── */
+
+.title {
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+
+.subtitle {
+  margin: 0 0 28px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.footnote {
+  text-align: center;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.footnote a {
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.footnote a:hover {
+  color: var(--brand-deep);
+}
+
+/* Nhãn có link ở bên phải (VD: "Mật khẩu ... Quên mật khẩu?") */
+.splitLabel :global(.ant-form-item-label > label) {
+  width: 100%;
+}
+
+.splitLabel :global(.ant-form-item-label > label) > span {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.splitLabel a {
+  font-weight: 500;
+  color: var(--brand);
+}

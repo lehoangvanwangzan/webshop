@@ -5,8 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { authApi } from '../api/auth.api';
 import { getApiErrorMessage } from '@features/cart/hooks/useCart';
 import { ROUTES } from '@routes/routes';
-
-const PRIMARY = '#6366f1';
+import styles from '@layouts/AuthLayout.module.css';
 
 interface FormValues {
   new_password: string;
@@ -26,7 +25,7 @@ export function ResetPasswordPage() {
         status="warning"
         title="Link không hợp lệ"
         subTitle="Link đặt lại mật khẩu bị thiếu hoặc sai. Vui lòng yêu cầu link mới."
-        extra={<Link to={ROUTES.FORGOT_PASSWORD}><Button type="primary" style={{ background: PRIMARY }}>Yêu cầu link mới</Button></Link>}
+        extra={<Link to={ROUTES.FORGOT_PASSWORD}><Button type="primary">Yêu cầu link mới</Button></Link>}
       />
     );
   }
@@ -46,24 +45,20 @@ export function ResetPasswordPage() {
 
   return (
     <>
-      <div style={{ marginBottom: 32 }}>
-        <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>
-          Đặt mật khẩu mới
-        </h2>
-        <p style={{ margin: 0, color: '#6b7280', fontSize: 14 }}>Mật khẩu tối thiểu 6 ký tự.</p>
-      </div>
+      <h1 className={styles.title}>Đặt mật khẩu mới</h1>
+      <p className={styles.subtitle}>Mật khẩu có ít nhất 6 ký tự. Đặt xong, bạn đăng nhập lại bằng mật khẩu mới.</p>
 
       <Form name="reset-password" layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
         <Form.Item
           name="new_password"
-          label={<span style={{ fontWeight: 500, color: '#374151' }}>Mật khẩu mới</span>}
+          label="Mật khẩu mới"
           rules={[{ required: true, message: 'Vui lòng nhập mật khẩu mới' }, { min: 6, message: 'Tối thiểu 6 ký tự' }]}
         >
-          <Input.Password prefix={<LockOutlined style={{ color: '#9ca3af' }} />} autoComplete="new-password" style={{ borderRadius: 10 }} />
+          <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} autoComplete="new-password" />
         </Form.Item>
         <Form.Item
           name="confirm_password"
-          label={<span style={{ fontWeight: 500, color: '#374151' }}>Nhập lại mật khẩu mới</span>}
+          label="Nhập lại mật khẩu mới"
           dependencies={['new_password']}
           rules={[
             { required: true, message: 'Vui lòng nhập lại mật khẩu' },
@@ -75,16 +70,10 @@ export function ResetPasswordPage() {
             }),
           ]}
         >
-          <Input.Password prefix={<LockOutlined style={{ color: '#9ca3af' }} />} autoComplete="new-password" style={{ borderRadius: 10 }} />
+          <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} autoComplete="new-password" />
         </Form.Item>
-        <Form.Item style={{ marginBottom: 16 }}>
-          <Button
-            type="primary"
-            htmlType="submit"
-            block
-            loading={loading}
-            style={{ height: 46, borderRadius: 10, fontWeight: 600, background: `linear-gradient(135deg, ${PRIMARY}, #8b5cf6)`, border: 'none' }}
-          >
+        <Form.Item style={{ marginBottom: 20, marginTop: 8 }}>
+          <Button type="primary" htmlType="submit" block loading={loading} style={{ fontWeight: 600 }}>
             Đặt lại mật khẩu
           </Button>
         </Form.Item>

@@ -1,103 +1,61 @@
-import { Outlet } from 'react-router';
+import { Link, Outlet } from 'react-router';
+import { ConfigProvider } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
+import { ROUTES } from '@routes/routes';
+import { usePublicSettings } from '@features/settings/hooks/useSettings';
+import { NetworkTopology } from './components/NetworkTopology';
+import styles from './AuthLayout.module.css';
+
+/** Màu & font riêng cho các trang đăng nhập (đỏ thương hiệu thay cho màu tím mặc định của app) */
+const AUTH_THEME = {
+  token: {
+    colorPrimary: '#dc2626',
+    colorPrimaryHover: '#b91c1c',
+    colorLink: '#dc2626',
+    colorLinkHover: '#b91c1c',
+    borderRadius: 8,
+    controlHeightLG: 46,
+    fontFamily: "'Be Vietnam Pro', system-ui, 'Segoe UI', sans-serif",
+  },
+};
 
 export function AuthLayout() {
+  const { data: store } = usePublicSettings();
+  const phone = store?.store_phone || '0934.666.003';
+  const storeName = store?.store_name || 'Hoàng Văn';
+
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Cột trái — thương hiệu */}
-      <div
-        style={{
-          flex: '0 0 45%',
-          background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 60%, #a78bfa 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '48px 40px',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-        className="auth-left-panel"
-      >
-        {/* Hình trang trí nền */}
-        <div style={{
-          position: 'absolute', top: -80, right: -80,
-          width: 280, height: 280, borderRadius: '50%',
-          background: 'rgba(255,255,255,0.08)',
-        }} />
-        <div style={{
-          position: 'absolute', bottom: -60, left: -60,
-          width: 220, height: 220, borderRadius: '50%',
-          background: 'rgba(255,255,255,0.06)',
-        }} />
-        <div style={{
-          position: 'absolute', top: '40%', left: -40,
-          width: 140, height: 140, borderRadius: '50%',
-          background: 'rgba(255,255,255,0.05)',
-        }} />
+    <ConfigProvider theme={AUTH_THEME}>
+      <div className={styles.root}>
+        <aside className={styles.brandPanel}>
+          <Link to={ROUTES.HOME} className={styles.logoChip} aria-label={`${storeName} — về trang chủ`}>
+            <img src="/logo.png" alt={storeName} />
+          </Link>
 
-        {/* Nội dung chính */}
-        <div style={{ position: 'relative', textAlign: 'center', color: '#fff', maxWidth: 360 }}>
-          <div style={{
-            width: 72, height: 72, borderRadius: 20,
-            background: 'rgba(255,255,255,0.2)',
-            backdropFilter: 'blur(10px)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            marginBottom: 24, fontSize: 36,
-            border: '1px solid rgba(255,255,255,0.3)',
-          }}>
-            🛍️
-          </div>
+          <NetworkTopology />
 
-          <h1 style={{ margin: '0 0 8px', fontSize: 36, fontWeight: 800, letterSpacing: '-0.5px' }}>
-            WebShop
-          </h1>
-          <p style={{ margin: '0 0 40px', fontSize: 16, opacity: 0.85, lineHeight: 1.6 }}>
-            Mua sắm thông minh,<br />sống tiện lợi hơn mỗi ngày
+          <p className={styles.headline}>Thiết bị mạng, bảo mật và lưu trữ chính hãng</p>
+          <ul className={styles.benefits}>
+            <li>Theo dõi đơn hàng và mã vận đơn của bạn</li>
+            <li>Giỏ hàng và sản phẩm yêu thích giữ nguyên trên mọi thiết bị</li>
+            <li>Gửi yêu cầu đổi trả trong 7 ngày kể từ khi nhận hàng</li>
+          </ul>
+
+          <p className={styles.support}>
+            Cần hỗ trợ đặt hàng? Gọi <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
           </p>
+        </aside>
 
-          {/* Điểm nổi bật của dịch vụ */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, textAlign: 'left' }}>
-            {[
-              { icon: '✦', text: 'Hàng ngàn sản phẩm chính hãng' },
-              { icon: '✦', text: 'Giao hàng nhanh toàn quốc' },
-              { icon: '✦', text: 'Đổi trả dễ dàng trong 30 ngày' },
-            ].map(({ icon, text }) => (
-              <div key={text} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{
-                  width: 28, height: 28, borderRadius: 8,
-                  background: 'rgba(255,255,255,0.2)',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 12, flexShrink: 0,
-                }}>
-                  {icon}
-                </span>
-                <span style={{ fontSize: 14, opacity: 0.9 }}>{text}</span>
-              </div>
-            ))}
+        <main className={styles.formPanel}>
+          <Link to={ROUTES.HOME} className={styles.backLink}>
+            <ArrowLeftOutlined /> Về trang chủ
+          </Link>
+          <div className={styles.formWrap}>
+            <img src="/logo.png" alt={storeName} className={styles.mobileLogo} />
+            <Outlet />
           </div>
-        </div>
+        </main>
       </div>
-
-      {/* Cột phải — form đăng nhập/đăng ký */}
-      <div style={{
-        flex: 1,
-        background: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '40px 24px',
-        overflowY: 'auto',
-      }}>
-        <div style={{ width: '100%', maxWidth: 440 }}>
-          <Outlet />
-        </div>
-      </div>
-
-      <style>{`
-        @media (max-width: 768px) {
-          .auth-left-panel { display: none !important; }
-        }
-      `}</style>
-    </div>
+    </ConfigProvider>
   );
 }

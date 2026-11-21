@@ -29,6 +29,8 @@ import { SettingsService } from '@features/settings/settings.service';
 import { CouponsService, describeCoupon } from '@features/coupons/coupons.service';
 import { OrderNotificationsService } from './order-notifications.service';
 import { ShippingService } from '@features/shipping/shipping.service';
+import { WarrantyService } from '@features/warranty/warranty.service';
+import { QuotesService } from '@features/quotes/quotes.service';
 
 /** Lưu trong cột shipping_address dạng JSON */
 export interface ShippingAddress {
@@ -39,6 +41,24 @@ export interface ShippingAddress {
   district?: string;
   city: string;
 }
+
+/** Thông tin xuất hoá đơn VAT — lưu JSON trong cột billing_address */
+export interface InvoiceInfo {
+  company_name: string;
+  tax_code: string;
+  company_address: string;
+  email: string;
+}
+
+const parseInvoice = (raw: string | null): InvoiceInfo | null => {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as InvoiceInfo;
+    return v?.tax_code ? v : null;
+  } catch {
+    return null;
+  }
+};
 
 const parseAddress = (raw: string): ShippingAddress | null => {
   try {
@@ -72,6 +92,8 @@ export class OrdersService {
     private readonly couponsService: CouponsService,
     private readonly notifications: OrderNotificationsService,
     private readonly shippingService: ShippingService,
+    private readonly warrantyService: WarrantyService,
+    private readonly quotesService: QuotesService,
   ) {}
 
   /* ─── Khách hàng ─── */
@@ -80,12 +102,24 @@ export class OrdersService {
    * Dữ liệu cho trang Checkout: giỏ hàng, phí ship, địa chỉ điền sẵn, phương thức thanh toán.
    * couponCode: mã khách vừa nhập — mã không hợp lệ không ném lỗi mà trả về coupon_error để hiển thị.
    */
-  async getCheckoutPreview(user: User, couponCode?: string) {
-    const [cart, customer, paymentMethods] = await Promise.all([
-      this.cartService.getCart(user.id),
+  async getCheckoutPreview(user: User, couponCode?: string, quoteToken?: string) {
+    const [customer, paymentMethods] = await Promise.all([
       this.customersService.findOrCreateByUserId(user.id),
       this.paymentsService.findActive(),
     ]);
+    // Đặt theo báo giá: "giỏ" dựng từ các dòng báo giá với đơn giá đã chốt, không dùng mã giảm giá
+    const quote = quoteToken?.trim()
+      ? await this.quotesService.getOrderable(quoteToken.trim(), customer.id)
+      : null;
+    const cart = quote ? this.quoteToCart(quote) : await this.cartService.getCart(user.id);
+    if (quote) couponCode = undefined;
+    // Điền sẵn thông tin hoá đơn từ đơn gần nhất có xuất hoá đơn
+    const lastInvoiceOrder = await this.orderRepository
+      .createQueryBuilder('o')
+      .select(['o.id', 'o.billing_address'])
+      .where('o.customer_id = :cid AND o.billing_address IS NOT NULL', { cid: customer.id })
+      .orderBy('o.id', 'DESC')
+      .getOne();
     const [shippingFee, freeShippingThreshold] = await Promise.all([
       this.settingsService.calcShippingFee(cart.total_amount),
       this.settingsService.get('free_shipping_threshold'),
@@ -125,7 +159,52 @@ export class OrdersService {
         city: customer.city ?? '',
       },
       payment_methods: paymentMethods.map((m) => ({ code: m.method_code, name: m.method_name })),
+      last_invoice: parseInvoice(lastInvoiceOrder?.billing_address ?? null),
+      quote: quote
+        ? {
+            quote_number: quote.quote_number,
+            valid_until: quote.valid_until,
+            company_name: quote.company_name,
+            tax_code: quote.tax_code,
+          }
+        : null,
     };
+  }
+
+  /** Báo giá → cùng cấu trúc với giỏ hàng để trang Checkout hiển thị như bình thường */
+  private quoteToCart(quote: Awaited<ReturnType<QuotesService['getOrderable']>>) {
+    let totalItems = 0;
+    let totalAmount = 0;
+    const items = quote.items.map((i) => {
+      const p = i.product;
+      const unitPrice = Number(i.unit_price);
+      const isAvailable = !!p?.is_active && p.stock >= i.quantity;
+      const lineTotal = unitPrice * i.quantity;
+      if (isAvailable) {
+        totalItems += i.quantity;
+        totalAmount += lineTotal;
+      }
+      return {
+        id: i.id,
+        product_id: i.product_id,
+        quantity: i.quantity,
+        unit_price: unitPrice,
+        line_total: lineTotal,
+        is_available: isAvailable,
+        product: {
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          sku: p.sku,
+          price: Number(p.price),
+          discount_price: p.discount_price != null ? Number(p.discount_price) : null,
+          stock: p.stock,
+          is_active: !!p.is_active,
+          image_url: p.images?.[0]?.image_url ?? null,
+        },
+      };
+    });
+    return { id: 0, items, total_items: totalItems, total_amount: totalAmount };
   }
 
   async create(user: User, dto: CreateOrderDto, ipAddr = '') {
@@ -134,15 +213,29 @@ export class OrdersService {
     if (!paymentMethod) throw new BadRequestException('Phương thức thanh toán không khả dụng');
 
     const orderId = await this.dataSource.transaction(async (manager) => {
-      const cart = await manager.getRepository(Cart).findOne({
-        where: { customer_id: customer.id, status: 'active' },
-        order: { id: 'DESC' },
-      });
-      const cartItems = cart
-        ? await manager.getRepository(CartItem).find({ where: { cart_id: cart.id } })
-        : [];
-      if (!cart || cartItems.length === 0) {
-        throw new BadRequestException('Giỏ hàng đang trống');
+      // Nguồn sản phẩm: báo giá (đơn giá đã chốt) hoặc giỏ hàng (giá bán hiện tại)
+      const quote = dto.quote_token
+        ? await this.quotesService.getOrderable(dto.quote_token, customer.id, manager)
+        : null;
+      let cart: Cart | null = null;
+      let cartItems: { product_id: number; quantity: number; quotedPrice?: number }[];
+      if (quote) {
+        cartItems = quote.items.map((i) => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+          quotedPrice: Number(i.unit_price),
+        }));
+      } else {
+        cart = await manager.getRepository(Cart).findOne({
+          where: { customer_id: customer.id, status: 'active' },
+          order: { id: 'DESC' },
+        });
+        cartItems = cart
+          ? await manager.getRepository(CartItem).find({ where: { cart_id: cart.id } })
+          : [];
+        if (!cart || cartItems.length === 0) {
+          throw new BadRequestException('Giỏ hàng đang trống');
+        }
       }
 
       // Khoá các dòng sản phẩm để 2 đơn đặt cùng lúc không bán quá tồn kho
@@ -166,19 +259,22 @@ export class OrdersService {
               : `"${product.name}" chỉ còn ${product.stock} sản phẩm`,
           );
         }
-        const unitPrice = product ? effectivePrice(product) : 0;
+        const unitPrice = item.quotedPrice ?? (product ? effectivePrice(product) : 0);
         return { item, unitPrice, subtotal: unitPrice * item.quantity };
       });
       if (problems.length) {
         throw new BadRequestException(
-          `Vui lòng cập nhật giỏ hàng: ${problems.join('; ')}`,
+          quote
+            ? `Không đặt được theo báo giá: ${problems.join('; ')}. Vui lòng liên hệ cửa hàng.`
+            : `Vui lòng cập nhật giỏ hàng: ${problems.join('; ')}`,
         );
       }
 
       const subtotal = lines.reduce((sum, l) => sum + l.subtotal, 0);
       // Phí ship & điều kiện mã tính trên tạm tính trước giảm giá
       const shippingFee = await this.settingsService.calcShippingFee(subtotal);
-      const applied = dto.coupon_code
+      // Báo giá đã là giá ưu đãi riêng → không cộng thêm mã giảm giá
+      const applied = dto.coupon_code && !quote
         ? await this.couponsService.apply(dto.coupon_code, subtotal, manager)
         : null;
       const discount = applied?.discount ?? 0;
@@ -204,6 +300,7 @@ export class OrdersService {
           tax_amount: 0,
           total_amount: totalAmount,
           shipping_address: JSON.stringify(shippingAddress),
+          billing_address: dto.invoice ? JSON.stringify(dto.invoice) : null,
           notes: dto.notes || null,
           coupon_id: applied?.coupon.id ?? null,
         }),
@@ -243,8 +340,12 @@ export class OrdersService {
         amount: totalAmount,
       });
 
-      // Giỏ đã chuyển thành đơn — lần thêm sản phẩm sau sẽ tạo giỏ mới
-      await manager.getRepository(Cart).update(cart.id, { status: 'converted' });
+      if (quote) {
+        await this.quotesService.markOrdered(manager, quote.id, order.id, customer.id);
+      } else if (cart) {
+        // Giỏ đã chuyển thành đơn — lần thêm sản phẩm sau sẽ tạo giỏ mới
+        await manager.getRepository(Cart).update(cart.id, { status: 'converted' });
+      }
 
       // Ghi nhớ địa chỉ để lần sau điền sẵn
       await manager.getRepository(Customer).update(customer.id, {
@@ -393,6 +494,7 @@ export class OrdersService {
         // COD: thu tiền khi giao; đơn online đã có paid_at từ lúc thanh toán thì giữ nguyên
         patch.paid_at = order.paid_at ?? new Date();
         await this.shippingService.markDelivered(manager, order.id);
+        await this.warrantyService.activateForOrder(manager, order.id, new Date());
         await this.paymentsService.markPaid(manager, order.id);
         await manager
           .getRepository(Customer)
@@ -437,6 +539,7 @@ export class OrdersService {
       .createQueryBuilder('o')
       .leftJoinAndSelect('o.details', 'd')
       .leftJoinAndSelect('d.product', 'p')
+      .leftJoinAndSelect('d.serials', 'ser')
       .leftJoinAndSelect('p.images', 'img')
       .leftJoinAndSelect('o.transactions', 'tx')
       .leftJoinAndSelect('tx.payment_method', 'pm')
@@ -514,6 +617,7 @@ export class OrdersService {
         : null,
       total_amount: Number(order.total_amount),
       shipping_address: parseAddress(order.shipping_address),
+      invoice: parseInvoice(order.billing_address),
       notes: order.notes,
       paid_at: order.paid_at,
       cancelled_at: order.cancelled_at,
@@ -535,6 +639,9 @@ export class OrdersService {
         quantity: d.quantity,
         unit_price: Number(d.unit_price),
         subtotal: Number(d.subtotal),
+        serials: (d.serials ?? [])
+          .sort((a, b) => a.id - b.id)
+          .map((s) => ({ serial: s.serial, start_date: s.start_date, end_date: s.end_date, warranty_months: s.warranty_months })),
       })),
       ...(withCustomer && {
         customer: order.customer?.user

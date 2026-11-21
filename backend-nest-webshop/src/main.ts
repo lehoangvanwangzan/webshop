@@ -1,5 +1,5 @@
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import { join } from 'path';
@@ -10,7 +10,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
 
-  app.setGlobalPrefix('api/v1');
+  // sitemap.xml phải nằm ở gốc website để Google tìm thấy
+  app.setGlobalPrefix('api/v1', { exclude: [{ path: 'sitemap.xml', method: RequestMethod.GET }] });
 
   // Phục vụ file tĩnh từ thư mục picture/ — không cần auth
   // Dùng process.cwd() để luôn trỏ đúng root project cả dev lẫn prod

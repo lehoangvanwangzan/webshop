@@ -29,6 +29,12 @@ import { ProductsPage } from '@features/products/pages/ProductsPage';
 import { CategoriesPage } from '@features/categories/pages/CategoriesPage';
 import { ProfilePage } from '@features/profile/pages/ProfilePage';
 import { WishlistPage } from '@features/wishlist/pages/WishlistPage';
+import { ComparePage } from '@features/compare/pages/ComparePage';
+import { WarrantyLookupPage } from '@features/warranty/pages/WarrantyLookupPage';
+import { QuoteRequestPage } from '@features/quotes/pages/QuoteRequestPage';
+import { QuoteViewPage } from '@features/quotes/pages/QuoteViewPage';
+import { MyQuotesPage } from '@features/quotes/pages/MyQuotesPage';
+import { AdminQuotesPage } from '@features/quotes/pages/AdminQuotesPage';
 import { AdminCouponsPage } from '@features/coupons/pages/AdminCouponsPage';
 import { AdminReviewsPage } from '@features/reviews/pages/AdminReviewsPage';
 import { AdminReturnsPage } from '@features/returns/pages/AdminReturnsPage';
@@ -52,6 +58,10 @@ export const router = createBrowserRouter([
       { path: ROUTES.CATEGORIES, element: <CategoriesPage /> },
       { path: ROUTES.PRODUCT_DETAIL, element: <ProductDetailPage /> },
       { path: ROUTES.CART, element: <CartPage /> },
+      { path: ROUTES.COMPARE, element: <ComparePage /> },
+      { path: ROUTES.WARRANTY, element: <WarrantyLookupPage /> },
+      { path: ROUTES.QUOTE_REQUEST, element: <QuoteRequestPage /> },
+      { path: ROUTES.QUOTE_VIEW, element: <QuoteViewPage /> },
     ],
   },
   {
@@ -66,6 +76,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.PAYMENT_VNPAY_RETURN, element: <PaymentReturnPage /> },
           { path: ROUTES.PROFILE, element: <ProfilePage /> },
           { path: ROUTES.WISHLIST, element: <WishlistPage /> },
+          { path: ROUTES.MY_QUOTES, element: <MyQuotesPage /> },
         ],
       },
     ],
@@ -88,6 +99,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.ADMIN_COUPONS, element: <AdminCouponsPage /> },
           { path: ROUTES.ADMIN_REVIEWS, element: <AdminReviewsPage /> },
           { path: ROUTES.ADMIN_RETURNS, element: <AdminReturnsPage /> },
+          { path: ROUTES.ADMIN_QUOTES, element: <AdminQuotesPage /> },
         ],
       },
     ],

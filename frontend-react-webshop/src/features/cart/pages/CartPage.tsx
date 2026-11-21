@@ -8,11 +8,11 @@ import type { CartItem } from '../types/cart.types';
 import { resolveProductImageUrl } from '@features/products/api/products.api';
 import { COLORS } from '@shared/constants/colors';
 import { ROUTES } from '@routes/routes';
+import { productPath } from '@features/products/utils/productPath';
 
 const formatPrice = (n: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
 
-const productUrl = (id: number) => ROUTES.PRODUCT_DETAIL.replace(':id', String(id));
 
 function CartItemRow({ item }: { item: CartItem }) {
   const updateItem = useUpdateCartItem();
@@ -37,7 +37,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 
   return (
     <div className={`flex gap-4 py-4 border-b border-gray-100 last:border-b-0 ${item.is_available ? '' : 'opacity-70'}`}>
-      <Link to={productUrl(product.id)} className="shrink-0">
+      <Link to={productPath(product)} className="shrink-0">
         <img
           src={product.image_url ? resolveProductImageUrl(product.image_url) : '/placeholder.png'}
           alt={product.name}
@@ -47,7 +47,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 
       <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex-1 min-w-0">
-          <Link to={productUrl(product.id)} className="font-medium text-gray-800 hover:text-red-600 line-clamp-2">
+          <Link to={productPath(product)} className="font-medium text-gray-800 hover:text-red-600 line-clamp-2">
             {product.name}
           </Link>
           <div className="text-xs text-gray-400 mt-1">SKU: {product.sku}</div>

@@ -27,7 +27,7 @@ function useInvalidateReviews(productId: number) {
   return () => {
     qc.invalidateQueries({ queryKey: ['reviews', productId] });
     qc.invalidateQueries({ queryKey: ['my-review', productId] });
-    qc.invalidateQueries({ queryKey: ['product', productId] });
+    qc.invalidateQueries({ queryKey: ['product'] });
     qc.invalidateQueries({ queryKey: ['products'] });
   };
 }

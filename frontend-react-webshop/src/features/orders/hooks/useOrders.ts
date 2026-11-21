@@ -5,10 +5,11 @@ import { useAuthStore } from '@features/auth/stores/auth.store';
 
 /* ─── Khách hàng ─── */
 
-export function useCheckoutPreview(coupon?: string) {
+export function useCheckoutPreview(coupon?: string, quote?: string) {
   return useQuery({
-    queryKey: ['checkout-preview', coupon ?? null],
-    queryFn: () => ordersApi.checkoutPreview(coupon),
+    queryKey: ['checkout-preview', coupon ?? null, quote ?? null],
+    queryFn: () => ordersApi.checkoutPreview(coupon, quote),
+    retry: quote ? false : undefined,
     // Áp / bỏ mã giảm giá không làm trang nháy về trạng thái loading
     placeholderData: keepPreviousData,
     // Luôn lấy giá / tồn kho mới nhất khi vào trang checkout
@@ -24,6 +25,8 @@ export function useCreateOrder() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cart'] }); // giỏ đã chuyển thành đơn
       qc.invalidateQueries({ queryKey: ['my-orders'] });
+      qc.invalidateQueries({ queryKey: ['my-quotes'] });
+      qc.invalidateQueries({ queryKey: ['quote-view'] });
     },
   });
 }

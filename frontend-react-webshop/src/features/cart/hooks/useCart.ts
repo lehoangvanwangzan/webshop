@@ -15,7 +15,9 @@ const useCartKey = () => {
 
 export const getApiErrorMessage = (err: unknown, fallback = 'Có lỗi xảy ra') => {
   const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
-  return Array.isArray(msg) ? msg[0] : (msg ?? fallback);
+  const first = Array.isArray(msg) ? msg[0] : msg;
+  // Lỗi của trường lồng nhau có tiền tố tên trường (VD: "invoice.Mã số thuế...") → bỏ đi
+  return first ? first.replace(/^[a-z_]+(\.\d+)?\./, '') : fallback;
 };
 
 /**

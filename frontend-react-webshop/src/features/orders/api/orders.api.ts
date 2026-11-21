@@ -19,9 +19,9 @@ export interface PaymentResult {
 }
 
 export const ordersApi = {
-  checkoutPreview: async (coupon?: string) => {
+  checkoutPreview: async (coupon?: string, quote?: string) => {
     const { data } = await apiClient.get<ApiResponse<CheckoutPreview>>('/orders/checkout-preview', {
-      params: coupon ? { coupon } : undefined,
+      params: { coupon: coupon || undefined, quote: quote || undefined },
     });
     return data.data;
   },

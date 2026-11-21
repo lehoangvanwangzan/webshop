@@ -29,6 +29,11 @@ export const productsApi = {
     return data.data;
   },
 
+  findBySlug: async (slug: string) => {
+    const { data } = await apiClient.get<ApiResponse<Product>>(`/products/slug/${encodeURIComponent(slug)}`);
+    return data.data;
+  },
+
   create: async (payload: CreateProductPayload) => {
     const { data } = await apiClient.post<ApiResponse<Product>>('/products', payload);
     return data.data;

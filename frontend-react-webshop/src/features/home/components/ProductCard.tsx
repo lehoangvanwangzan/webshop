@@ -2,18 +2,19 @@ import { ShoppingCartOutlined } from '@ant-design/icons';
 import { Link } from 'react-router';
 import type { Product } from '@/features/products/types/products.types';
 import { resolveProductImageUrl } from '@/features/products/api/products.api';
-import { ROUTES } from '@/routes/routes';
+import { productPath } from '@/features/products/utils/productPath';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import { formatVnd, getPriceInfo } from '@/features/products/utils/price';
 import { StarRating } from '@/features/reviews/components/StarRating';
 import { WishlistButton } from '@/features/wishlist/components/WishlistButton';
+import { CompareButton } from '@/features/compare/components/CompareButton';
 
 export function ProductCard({ product }: { product: Product }) {
   const imgUrl = product.images?.[0]?.image_url
     ? resolveProductImageUrl(product.images[0].image_url)
     : '/placeholder.png';
 
-  const productDetailUrl = ROUTES.PRODUCT_DETAIL.replace(':id', product.id.toString());
+  const productDetailUrl = productPath(product);
   const { addToCart, isPending } = useAddToCart();
   const { finalPrice, originalPrice } = getPriceInfo(product);
 
@@ -24,6 +25,7 @@ export function ProductCard({ product }: { product: Product }) {
       )}
 
       <WishlistButton productId={product.id} size={16} className="absolute top-2 right-2 z-10 w-8 h-8" />
+      <CompareButton product={product} className="absolute top-12 right-2 z-10 w-8 h-8" />
 
       <Link to={productDetailUrl} className="block overflow-hidden">
         <img 
