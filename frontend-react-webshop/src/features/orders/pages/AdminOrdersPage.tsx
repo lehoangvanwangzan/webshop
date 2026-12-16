@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Input, Pagination, Popconfirm, Spin, Tag } from 'antd';
 import { PageLayout } from '@shared/components/PageLayout';
-import { Clock, ChevronRight, User, MapPin, CreditCard, Truck, FileText } from 'lucide-react';
-import { useAdminOrder, useAdminOrderStats, useAdminOrders, useUpdateOrderStatus } from '../hooks/useOrders';
+import { Clock, ChevronRight, User, MapPin, CreditCard, Truck, FileText, Trash2 } from 'lucide-react';
+import { useAdminOrder, useAdminOrderStats, useAdminOrders, useDeleteOrder, useUpdateOrderStatus } from '../hooks/useOrders';
+import { useAuthStore } from '@features/auth/stores/auth.store';
 import type { AdminOrder, OrderStatus } from '../types/orders.types';
 import { OrderStatusSteps } from '../components/OrderStatusSteps';
 import { ShipOrderModal, type ShipOrderValues } from '../components/ShipOrderModal';
@@ -36,6 +37,7 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
   const updateStatus = useUpdateOrderStatus();
   const { message } = App.useApp();
   const [shipModalOpen, setShipModalOpen] = useState(false);
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
 
   const changeStatus = async (status: OrderStatus, shipping?: ShipOrderValues) => {
     if (!order) return;
@@ -59,9 +61,16 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
       title={order ? `Đơn hàng ${order.order_number}` : 'Đơn hàng'}
       extra={order && <Tag color={ORDER_STATUS_COLOR[order.status]} className="m-0">{order.status_label}</Tag>}
       footer={
-        order && (nextSteps.length > 0 || canCancel) ? (
+        order && (nextSteps.length > 0 || canCancel || isAdmin) ? (
           <div className="flex justify-between gap-2">
-            <div>
+            <div className="flex gap-2">
+              {isAdmin && (
+                <DeleteOrderButton
+                  order={order}
+                  onDeleted={onClose}
+                  button={<Button danger type="text" icon={<Trash2 className="w-4 h-4" />}>Xoá đơn</Button>}
+                />
+              )}
               {canCancel && (
                 <Popconfirm
                   title="Huỷ đơn hàng này?"
@@ -213,14 +222,62 @@ function OrderDrawer({ orderId, onClose }: { orderId: number | null; onClose: ()
   );
 }
 
+/* ─── Xoá đơn (chỉ admin) ─── */
+function DeleteOrderButton({
+  order,
+  button,
+  onDeleted,
+}: {
+  order: Pick<AdminOrder, 'id' | 'order_number' | 'status'>;
+  button: React.ReactElement;
+  onDeleted?: () => void;
+}) {
+  const { message } = App.useApp();
+  const del = useDeleteOrder();
+  const active = ['pending', 'confirmed', 'processing'].includes(order.status);
+  return (
+    <Popconfirm
+      title={`Xoá vĩnh viễn đơn ${order.order_number}?`}
+      description={
+        <div className="max-w-xs text-xs text-slate-600">
+          Xoá luôn chi tiết, thanh toán, vận chuyển, đổi trả và serial bảo hành của đơn.
+          {active ? ' Tồn kho sẽ được hoàn lại.' : ''} Không thể khôi phục.
+        </div>
+      }
+      okText="Xoá"
+      okButtonProps={{ danger: true, loading: del.isPending }}
+      cancelText="Không"
+      onPopupClick={(e) => e.stopPropagation()}
+      onConfirm={async () => {
+        try {
+          await del.mutateAsync(order.id);
+          message.success(`Đã xoá đơn ${order.order_number}`);
+          onDeleted?.();
+        } catch (err) {
+          message.error(getApiErrorMessage(err, 'Xoá đơn thất bại'));
+        }
+      }}
+    >
+      {button}
+    </Popconfirm>
+  );
+}
+
 /* ─── Dòng đơn hàng ─── */
-function OrderRow({ order, onOpen }: { order: AdminOrder; onOpen: () => void }) {
+function OrderRow({ order, onOpen, canDelete }: { order: AdminOrder; onOpen: () => void; canDelete: boolean }) {
   const first = order.items[0];
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
-      className="w-full text-left bg-white px-5 py-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-blue-200 transition-colors"
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="cursor-pointer w-full text-left bg-white px-5 py-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-blue-200 transition-colors"
     >
       <div className="flex items-center gap-4 flex-1 min-w-0">
         <img
@@ -248,9 +305,24 @@ function OrderRow({ order, onOpen }: { order: AdminOrder; onOpen: () => void }) 
           <p className="text-sm font-bold text-slate-800">{formatPrice(order.total_amount)}</p>
           <p className="text-[11px] text-slate-400 mt-0.5">{formatDateTime(order.created_at)}</p>
         </div>
+        {canDelete && (
+          <DeleteOrderButton
+            order={order}
+            button={
+              <Button
+                danger
+                type="text"
+                size="small"
+                aria-label={`Xoá đơn ${order.order_number}`}
+                icon={<Trash2 className="w-4 h-4" />}
+                onClick={(e) => e.stopPropagation()}
+              />
+            }
+          />
+        )}
         <ChevronRight className="w-4 h-4 text-slate-400" />
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -260,6 +332,7 @@ export function AdminOrdersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(null);
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
 
   const { data, isLoading, isFetching } = useAdminOrders({
     page,
@@ -324,7 +397,7 @@ export function AdminOrdersPage() {
         <Spin spinning={isFetching && !isLoading}>
           <div className="space-y-3">
             {data.items.map((o) => (
-              <OrderRow key={o.id} order={o} onOpen={() => setOpenId(o.id)} />
+              <OrderRow key={o.id} order={o} canDelete={isAdmin} onOpen={() => setOpenId(o.id)} />
             ))}
           </div>
         </Spin>

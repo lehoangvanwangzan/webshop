@@ -18,6 +18,8 @@ import { OrderDetailPage } from '@features/orders/pages/OrderDetailPage';
 import { PaymentReturnPage } from '@features/orders/pages/PaymentReturnPage';
 import { AdminDashboardPage } from '@features/dashboard/pages/AdminDashboardPage';
 import { AdminProductsPage } from '@features/products/pages/AdminProductsPage';
+import { AdminProductCrawlerPage } from '@features/product-crawler/pages/AdminProductCrawlerPage';
+import { AdminShopeePage } from '@features/shopee/pages/AdminShopeePage';
 import { AdminBannersPage } from '@features/banners/pages/AdminBannersPage';
 import { AdminUsersPage } from '@features/users/pages/AdminUsersPage';
 import { AdminSettingsPage } from '@features/settings/pages/AdminSettingsPage';
@@ -90,6 +92,8 @@ export const router = createBrowserRouter([
           { path: ROUTES.ADMIN, element: <Navigate to={ROUTES.ADMIN_DASHBOARD} replace /> },
           { path: ROUTES.ADMIN_DASHBOARD, element: <AdminDashboardPage /> },
           { path: ROUTES.ADMIN_PRODUCTS, element: <AdminProductsPage /> },
+          { path: ROUTES.ADMIN_PRODUCT_CRAWLER, element: <AdminProductCrawlerPage /> },
+          { path: ROUTES.ADMIN_SHOPEE, element: <AdminShopeePage /> },
           { path: ROUTES.ADMIN_BANNERS, element: <AdminBannersPage /> },
           { path: ROUTES.ADMIN_USERS, element: <AdminUsersPage /> },
           { path: ROUTES.ADMIN_ORDERS, element: <AdminOrdersPage /> },

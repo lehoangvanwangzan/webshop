@@ -27,5 +27,7 @@
       }
     ]
   },
-  "enabledPlugins": {}
+  "enabledPlugins": {
+    "antigravity@antigravity-for-claude-code": true
+  }
 }

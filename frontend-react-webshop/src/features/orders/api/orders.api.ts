@@ -74,6 +74,11 @@ export const adminOrdersApi = {
     const { data } = await apiClient.patch<ApiResponse<AdminOrder>>(`/admin/orders/${id}/status`, { status, ...shipping });
     return data.data;
   },
+  /** Xoá hẳn đơn hàng (chỉ admin) */
+  remove: async (id: number) => {
+    const { data } = await apiClient.delete<ApiResponse<{ id: number; order_number: string }>>(`/admin/orders/${id}`);
+    return data.data;
+  },
   shippingProviders: async () => {
     const { data } = await apiClient.get<ApiResponse<ShippingProvider[]>>('/admin/shipping-providers');
     return data.data;

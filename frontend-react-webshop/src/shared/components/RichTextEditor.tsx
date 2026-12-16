@@ -1,4 +1,5 @@
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEffect } from 'react';
+import { useEditor, EditorContent, Node, mergeAttributes } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import UnderlineExtension from '@tiptap/extension-underline';
 import ImageExtension from '@tiptap/extension-image';
@@ -16,12 +17,45 @@ interface Props {
   minHeight?: string | number;
 }
 
+/**
+ * Khối video (mô tả cào từ trang hãng có <video>). Không có node này Tiptap sẽ xoá video khi lưu form.
+ */
+const VideoExtension = Node.create({
+  name: 'video',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      src: { default: null },
+      poster: { default: null },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'video[src]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'video',
+      mergeAttributes(HTMLAttributes, {
+        controls: 'true',
+        muted: 'true',
+        loop: 'true',
+        playsinline: 'true',
+        preload: 'metadata',
+        style: 'max-width:100%;height:auto',
+      }),
+    ];
+  },
+});
+
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 200 }: Props) {
   const editor = useEditor({
     extensions: [
       StarterKit,
       UnderlineExtension,
       ImageExtension,
+      VideoExtension,
       Placeholder.configure({
         placeholder: placeholder ?? 'Nhập mô tả chi tiết...',
       }),
@@ -36,6 +70,17 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 200 }
       },
     },
   });
+
+  // `content` chỉ được đọc khi tạo editor. Form sửa sản phẩm điền giá trị sau đó (setFieldsValue)
+  // → phải đẩy giá trị mới vào editor, nếu không ô mô tả hiện trống dù DB có dữ liệu.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const next = value ?? '';
+    if (!next && editor.isEmpty) return;
+    if (next !== editor.getHTML()) {
+      editor.commands.setContent(next, { emitUpdate: false });
+    }
+  }, [editor, value]);
 
   if (!editor) return null;
 

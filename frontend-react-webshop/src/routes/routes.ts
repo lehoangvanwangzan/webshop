@@ -23,6 +23,8 @@ export const ROUTES = {
   ADMIN: '/admin',
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_PRODUCTS: '/admin/products',
+  ADMIN_PRODUCT_CRAWLER: '/admin/products/crawler',
+  ADMIN_SHOPEE: '/admin/shopee',
   ADMIN_BANNERS: '/admin/banners',
   ADMIN_USERS: '/admin/users',
   ADMIN_ORDERS: '/admin/orders',

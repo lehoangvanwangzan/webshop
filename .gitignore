@@ -33,3 +33,6 @@ Thumbs.db
 
 # Test coverage
 coverage/
+
+# Bộ nhớ đệm ảnh đại diện của tính năng cào sản phẩm
+backend-nest-webshop/crawler-cache/

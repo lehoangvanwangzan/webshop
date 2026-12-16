@@ -25,6 +25,8 @@ import { ReturnsModule } from '@features/returns/returns.module';
 import { SeoModule } from '@features/seo/seo.module';
 import { WarrantyModule } from '@features/warranty/warranty.module';
 import { QuotesModule } from '@features/quotes/quotes.module';
+import { ProductCrawlerModule } from '@features/product-crawler/product-crawler.module';
+import { ShopeeModule } from '@features/shopee/shopee.module';
 
 @Module({
   imports: [
@@ -52,6 +54,8 @@ import { QuotesModule } from '@features/quotes/quotes.module';
     SeoModule,
     WarrantyModule,
     QuotesModule,
+    ProductCrawlerModule,
+    ShopeeModule,
   ],
   controllers: [AppController],
   providers: [AppService],

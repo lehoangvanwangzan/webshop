@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -43,5 +44,12 @@ export class AdminOrdersController {
       providerId: dto.shipping_provider_id,
       trackingNumber: dto.tracking_number,
     });
+  }
+
+  /** Xoá hẳn đơn — chỉ admin (staff không được xoá) */
+  @Delete(':id')
+  @Roles('admin')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.ordersService.adminDelete(id);
   }
 }

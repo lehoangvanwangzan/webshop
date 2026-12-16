@@ -7,17 +7,26 @@ import {
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, CopyOutlined,
   AppstoreOutlined, BarsOutlined, PictureOutlined,
-  UploadOutlined, DownloadOutlined,
+  UploadOutlined, DownloadOutlined, CloudDownloadOutlined,
 } from '@ant-design/icons';
+import { Link } from 'react-router';
 import type { ColumnsType } from 'antd/es/table';
+import { ROUTES } from '@routes/routes';
 import { COLORS } from '@shared/constants/colors';
 import { PageLayout } from '@shared/components/PageLayout';
 import { useProducts, useDeleteProduct, useCreateProduct } from '../hooks/useProducts';
 import { resolveProductImageUrl, productsApi } from '../api/products.api';
 import { ProductForm } from '../components/ProductForm';
+import { ShopeePublishModal } from '@features/shopee/components/ShopeePublishModal';
+import { getApiErrorMessage } from '@features/cart/hooks/useCart';
 import type { Product } from '../types/products.types';
 
 const { Text } = Typography;
+
+/** Nút đăng Shopee: chữ "S" nền cam Shopee */
+const ShopeeIcon = () => (
+  <span style={{ fontWeight: 800, color: '#ee4d2d', fontSize: 13, lineHeight: 1 }}>S</span>
+);
 
 export function AdminProductsPage() {
   const [page, setPage] = useState(1);
@@ -31,6 +40,7 @@ export function AdminProductsPage() {
   const [viewMode, setViewMode] = useState<'table' | 'card'>('table');
 
   const [importOpen, setImportOpen] = useState(false);
+  const [shopeeProductId, setShopeeProductId] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
   const [importResult, setImportResult] = useState<{ ok: number; fail: number; errors: string[] } | null>(null);
@@ -63,8 +73,9 @@ export function AdminProductsPage() {
     try {
       await deleteProduct.mutateAsync(id);
       message.success('Đã xoá sản phẩm');
-    } catch {
-      message.error('Xoá thất bại. Vui lòng thử lại.');
+    } catch (err) {
+      // Hiện đúng lý do từ server (VD sản phẩm đã có trong đơn hàng)
+      message.error(getApiErrorMessage(err, 'Xoá thất bại. Vui lòng thử lại.'));
     }
   };
 
@@ -313,7 +324,7 @@ export function AdminProductsPage() {
     },
     {
       title: 'Hành động',
-      width: 120,
+      width: 160,
       fixed: 'right',
       render: (_: unknown, record: Product) => (
         <Space>
@@ -327,6 +338,9 @@ export function AdminProductsPage() {
             icon={<CopyOutlined />}
             onClick={() => handleCopy(record)}
           />
+          <Tooltip title="Đăng lên Shopee">
+            <Button size="small" icon={<ShopeeIcon />} onClick={() => setShopeeProductId(record.id)} />
+          </Tooltip>
           <Popconfirm
             title="Xoá sản phẩm?"
             description="Hành động này không thể hoàn tác."
@@ -366,6 +380,12 @@ export function AdminProductsPage() {
         <Space>
           <Button icon={<DownloadOutlined />} onClick={handleExport}>Export CSV</Button>
           <Button icon={<UploadOutlined />} onClick={() => { setImportOpen(true); setImportResult(null); }}>Import CSV</Button>
+          <Link to={ROUTES.ADMIN_SHOPEE}>
+            <Button icon={<ShopeeIcon />}>Kết nối Shopee</Button>
+          </Link>
+          <Link to={ROUTES.ADMIN_PRODUCT_CRAWLER}>
+            <Button icon={<CloudDownloadOutlined />}>Cào từ trang hãng</Button>
+          </Link>
           <Button
             type="primary"
             icon={<PlusOutlined />}
@@ -475,6 +495,14 @@ export function AdminProductsPage() {
                           className="bg-white border-none shadow"
                         />
                       </Tooltip>
+                      <Tooltip title="Đăng lên Shopee">
+                        <Button
+                          size="small"
+                          icon={<ShopeeIcon />}
+                          onClick={() => setShopeeProductId(product.id)}
+                          className="bg-white border-none shadow"
+                        />
+                      </Tooltip>
                       <Popconfirm
                         title="Xoá sản phẩm?"
                         description="Hành động này không thể hoàn tác."
@@ -581,6 +609,8 @@ export function AdminProductsPage() {
           </div>
         )}
       </Modal>
+
+      <ShopeePublishModal productId={shopeeProductId} onClose={() => setShopeeProductId(null)} />
     </>
   );
 }

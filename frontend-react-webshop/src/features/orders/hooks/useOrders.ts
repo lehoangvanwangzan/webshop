@@ -102,3 +102,14 @@ export function useUpdateOrderStatus() {
     },
   });
 }
+
+export function useDeleteOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => adminOrdersApi.remove(id),
+    onSuccess: (_res, id) => {
+      qc.removeQueries({ queryKey: ['admin-order', id] });
+      qc.invalidateQueries({ queryKey: ['admin-orders'] });
+    },
+  });
+}

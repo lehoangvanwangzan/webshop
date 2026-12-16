@@ -515,6 +515,58 @@ export class OrdersService {
     return updated;
   }
 
+  /**
+   * Xoá hẳn đơn hàng (chỉ admin). Hoàn tác các ảnh hưởng của đơn trước khi xoá:
+   * - đơn chưa giao cho vận chuyển (chờ/đã xác nhận/đang xử lý) → trả lại tồn kho
+   * - đơn đã giao → trừ lại thống kê mua hàng của khách
+   * - nhả mã giảm giá đã dùng
+   * Dữ liệu gắn với đơn bị xoá theo: chi tiết, giao dịch, vận chuyển, đổi trả/hoàn tiền, serial bảo hành.
+   * Báo giá và đánh giá chỉ bỏ liên kết với đơn (vẫn giữ lại).
+   */
+  async adminDelete(orderId: number) {
+    const order = await this.orderRepository.findOne({ where: { id: orderId } });
+    if (!order) throw new NotFoundException(`Đơn hàng #${orderId} không tồn tại`);
+
+    await this.dataSource.transaction(async (manager) => {
+      if (['pending', 'confirmed', 'processing'].includes(order.status)) {
+        const details = await manager.getRepository(OrderDetail).find({ where: { order_id: order.id } });
+        for (const d of details) {
+          await manager.getRepository(Product).increment({ id: d.product_id }, 'stock', d.quantity);
+        }
+      }
+      if (order.status === 'delivered') {
+        await manager
+          .getRepository(Customer)
+          .createQueryBuilder()
+          .update()
+          .set({
+            total_orders: () => 'GREATEST(total_orders - 1, 0)',
+            total_spent: () => `GREATEST(total_spent - ${Number(order.total_amount)}, 0)`,
+          })
+          .where('id = :id', { id: order.customer_id })
+          .execute();
+      }
+      await this.couponsService.releaseForOrder(manager, order.id);
+
+      const q = (sql: string) => manager.query(sql, [order.id]);
+      await q('UPDATE shop_quotes SET order_id = NULL WHERE order_id = ?');
+      await q('UPDATE shop_product_reviews SET order_id = NULL WHERE order_id = ?');
+      // Hoàn tiền tham chiếu cả đơn lẫn yêu cầu đổi trả → xoá trước
+      await q('DELETE FROM shop_refunds WHERE order_id = ?');
+      await q('DELETE FROM shop_return_requests WHERE order_id = ?'); // return_items xoá theo (CASCADE)
+      await q(
+        'DELETE d FROM shop_transaction_disputes d JOIN shop_transactions t ON t.id = d.transaction_id WHERE t.order_id = ?',
+      );
+      await q('DELETE FROM shop_transactions WHERE order_id = ?');
+      await q('DELETE FROM shop_shipments WHERE order_id = ?'); // tracking xoá theo (CASCADE)
+      await q('DELETE FROM shop_warranty_serials WHERE order_id = ?');
+      // order_details + analytics xử lý bằng FK (CASCADE / SET NULL)
+      await manager.getRepository(Order).delete(order.id);
+    });
+
+    return { id: order.id, order_number: order.order_number };
+  }
+
   /* ─── Helpers ─── */
 
   /** Huỷ đơn: trả lại tồn kho + huỷ giao dịch chờ thanh toán */

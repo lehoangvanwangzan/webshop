@@ -233,13 +233,50 @@ export class ProductsService {
       throw new BadRequestException('Sản phẩm đã có trong đơn hàng — hãy chuyển sang "Ngừng bán" thay vì xoá');
     }
 
-    // Các bảng phụ tham chiếu sản phẩm bằng FK RESTRICT → xoá trước
-    await this.productRepo.manager.transaction(async (manager) => {
-      await manager.query('DELETE FROM shop_wishlist_items WHERE product_id = ?', [id]);
-      await manager.query('DELETE FROM shop_product_reviews WHERE product_id = ?', [id]);
-      await manager.query('DELETE FROM shop_product_rating_summary WHERE product_id = ?', [id]);
-      await manager.delete(Product, id);
-    });
+    // Các bảng phụ chỉ phục vụ chính sản phẩm (FK RESTRICT) → xoá trước.
+    // Giỏ hàng: sản phẩm bị xoá thì cũng bỏ khỏi giỏ của khách.
+    // Kho / nhà cung cấp là dữ liệu nghiệp vụ → không tự xoá, báo lỗi rõ ràng bên dưới.
+    const OWNED_TABLES = [
+      'shop_cart_items',
+      'shop_wishlist_items',
+      'shop_stock_alerts',
+      'shop_product_reviews',
+      'shop_product_rating_summary',
+      'shop_product_price_history',
+      'shop_product_analytics',
+      'shop_bulk_pricing',
+    ];
+    try {
+      await this.productRepo.manager.transaction(async (manager) => {
+        const carts: { cart_id: number }[] = await manager.query(
+          'SELECT DISTINCT cart_id FROM shop_cart_items WHERE product_id = ?',
+          [id],
+        );
+        for (const table of OWNED_TABLES) {
+          await manager.query(`DELETE FROM ${table} WHERE product_id = ?`, [id]);
+        }
+        // Tính lại tổng của các giỏ vừa bỏ sản phẩm
+        if (carts.length) {
+          await manager.query(
+            `UPDATE shop_carts c SET
+               total_items = (SELECT COALESCE(SUM(i.quantity), 0) FROM shop_cart_items i WHERE i.cart_id = c.id),
+               total_amount = (SELECT COALESCE(SUM(i.quantity * i.unit_price), 0) FROM shop_cart_items i WHERE i.cart_id = c.id)
+             WHERE c.id IN (?)`,
+            [carts.map((c) => c.cart_id)],
+          );
+        }
+        await manager.delete(Product, id);
+      });
+    } catch (e) {
+      const err = e as { code?: string; sqlMessage?: string };
+      if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
+        const table = err.sqlMessage?.match(/`([a-z_]+)`, CONSTRAINT/)?.[1] ?? 'dữ liệu khác';
+        throw new BadRequestException(
+          `Không xoá được: sản phẩm còn được dùng trong "${table}" (kho/nhà cung cấp…). Hãy chuyển sang "Ngừng bán" thay vì xoá`,
+        );
+      }
+      throw e;
+    }
 
     // Xoá thư mục ảnh của sản phẩm
     const dir = this.productImageDir(id);
